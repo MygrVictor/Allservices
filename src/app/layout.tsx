@@ -45,9 +45,6 @@ export const metadata: Metadata = {
   },
   description: "Conciergerie et laverie sur les Arcs 1800 et 2000",
   applicationName: "All Services Montagne",
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     type: "website",
     locale: "fr_FR",

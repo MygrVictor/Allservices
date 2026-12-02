@@ -6,8 +6,16 @@ import { localizeProduct, productsForAudience } from "@/lib/catalog";
 import { getLocale } from "@/lib/i18n-server";
 import { makeT } from "@/lib/i18n";
 import { loadSettings } from "@/lib/settings";
+import { pageMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+
+export const metadata = pageMetadata({
+  title: "Conciergerie propriétaires aux Arcs",
+  description:
+    "Simplifiez vos rotations locatives aux Arcs 1800 et 2000 : remise de clefs, états des lieux, ménage et blanchisserie par une équipe locale.",
+  path: "/proprietaires",
+});
 
 export default async function ProprietairesPage() {
   await loadSettings();

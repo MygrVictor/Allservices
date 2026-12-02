@@ -105,6 +105,13 @@ export function SiteFooter() {
             {t("Nos agences", "Our offices")}
           </Link>
           <Link
+            href="/faq"
+            className="inline-flex items-center gap-2 hover:text-ardoise"
+          >
+            <ChevronIcon className="h-4 w-4 text-sapin" />
+            {t("Questions fréquentes", "FAQ")}
+          </Link>
+          <Link
             href="/contact"
             className="inline-flex items-center gap-2 hover:text-ardoise"
           >

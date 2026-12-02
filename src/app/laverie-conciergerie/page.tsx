@@ -2,6 +2,14 @@ import { PageContainer } from "@/components/page-container";
 import { ArcsMapIllustration } from "@/components/illustrations";
 import { StationCards } from "@/components/station-cards";
 import { getT } from "@/lib/i18n-server";
+import { pageMetadata } from "@/lib/seo";
+
+export const metadata = pageMetadata({
+  title: "Laverie et conciergerie aux Arcs",
+  description:
+    "Deux agences aux Arcs : conciergerie, ménage, blanchisserie. Laverie automatique en libre-service à Arc 2000, ouverte à l'année, 7j/7, 24h/24.",
+  path: "/laverie-conciergerie",
+});
 
 export default function LaverieConciergeriePage() {
   const t = getT();

@@ -4,6 +4,73 @@ import { PageContainer } from "@/components/page-container";
 import { StationCards } from "@/components/station-cards";
 import { SITE } from "@/lib/site-config";
 import { getT } from "@/lib/i18n-server";
+import { JsonLd } from "@/components/json-ld";
+import { pageMetadata, SITE_URL } from "@/lib/seo";
+
+export const metadata = {
+  ...pageMetadata({
+    title: "Conciergerie et laverie aux Arcs",
+    description:
+      "All Services Montagne : conciergerie, remise de clefs, ménage, blanchisserie, location de linge et de ski aux Arcs 1800 et 2000. Deux agences, équipe locale.",
+    path: "/",
+  }),
+  // Page d'accueil : le titre complet porte la marque.
+  title: {
+    absolute: "All Services Montagne : conciergerie et laverie aux Arcs",
+  },
+};
+
+/** Données structurées : l'entreprise et ses deux agences (schema.org). */
+const LOCAL_BUSINESS = (station: {
+  name: string;
+  streetAddress: string;
+  area: string;
+}) => ({
+  "@type": "LocalBusiness",
+  name: `All Services Montagne : ${station.name}`,
+  url: SITE_URL,
+  telephone: SITE.phone,
+  email: SITE.email,
+  image: `${SITE_URL}/brand/logo-allservices.png`,
+  areaServed: "Les Arcs",
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: station.streetAddress,
+    addressLocality: station.area,
+    postalCode: "73700",
+    addressCountry: "FR",
+  },
+});
+
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      name: "All Services Montagne",
+      url: SITE_URL,
+      inLanguage: "fr-FR",
+    },
+    {
+      "@type": "Organization",
+      name: "All Services Montagne",
+      url: SITE_URL,
+      logo: `${SITE_URL}/brand/logo-allservices.png`,
+      telephone: SITE.phone,
+      email: SITE.email,
+    },
+    LOCAL_BUSINESS({
+      name: "Arc 1800",
+      streetAddress: "Galerie commerçante du Charvet",
+      area: "Arc 1800, Bourg-Saint-Maurice",
+    }),
+    LOCAL_BUSINESS({
+      name: "Arc 2000",
+      streetAddress: "Place haute, en face de Skiset Aiguille Rouge",
+      area: "Arc 2000, Bourg-Saint-Maurice",
+    }),
+  ],
+};
 
 export default function HomePage() {
   const t = getT();
@@ -78,6 +145,7 @@ export default function HomePage() {
 
   return (
     <>
+      <JsonLd data={STRUCTURED_DATA} />
       <section className="relative isolate overflow-hidden">
         {/* Fond : photo de montagne (PLACEHOLDER libre de droits, voir SITE.heroImage) */}
         <Image

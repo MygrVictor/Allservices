@@ -39,7 +39,7 @@ export const STATIONS: Station[] = [
   {
     id: "arc_1800",
     name: "Arc 1800",
-    address: "Galerie commercante du Charvet ",
+    address: "Galerie commerçante du Charvet",
     directions:
       "Dans la galerie commerciale, en bas de la Poste. Accès piéton depuis la « gare routière du Charvet ».",
     services: [

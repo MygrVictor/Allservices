@@ -4,11 +4,19 @@ import { PageContainer } from "@/components/page-container";
 import { SITE } from "@/lib/site-config";
 import { CONTACT_SUBJECTS } from "@/lib/validation";
 import { getT } from "@/lib/i18n-server";
+import { pageMetadata } from "@/lib/seo";
 
 const SUBJECT_PRESETS: Record<string, string> = {
   proprietaire: CONTACT_SUBJECTS[0],
   ski: CONTACT_SUBJECTS[2],
 };
+
+export const metadata = pageMetadata({
+  title: "Contact aux Arcs 1800 et 2000",
+  description:
+    "Contactez notre équipe locale basée aux Arcs 1800 et 2000 : conciergerie, linge, ménage, blanchisserie et location de ski.",
+  path: "/contact",
+});
 
 export default function ContactPage({
   searchParams,

@@ -8,22 +8,25 @@ import { SITE } from "@/lib/site-config";
 import { cn } from "@/lib/utils";
 import { getLocale } from "@/lib/i18n-server";
 import { makeT } from "@/lib/i18n";
+import { pageMetadata, productListJsonLd } from "@/lib/seo";
+import { JsonLd } from "@/components/json-ld";
 import { loadSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
 export function generateMetadata() {
   const t = makeT(getLocale());
-  return {
+  return pageMetadata({
     title: t(
-      "Packs location de ski — All Services Montagne Les Arcs",
-      "Ski rental packs — All Services Montagne Les Arcs",
+      "Location de ski aux Arcs 1800 et 2000",
+      "Ski rental in Les Arcs: adult and child packs",
     ),
     description: t(
-      "Packs location de ski adulte et enfant à Arc 1800 et Arc 2000. Bon téléchargeable et envoyé par mail après paiement.",
-      "Adult and child ski rental packs in Arc 1800 and Arc 2000. Voucher downloadable and emailed after payment.",
+      "Louez votre matériel de ski aux Arcs 1800 et 2000 avec notre partenaire Skiset : packs adulte et enfant, de 1 à 14 jours. Bon envoyé par mail après paiement.",
+      "Rent your ski equipment in Les Arcs 1800 and 2000 with our partner Skiset: adult and child packs, from 1 to 14 days. Voucher emailed after payment.",
     ),
-  };
+    path: "/packs-ski",
+  });
 }
 
 export default async function PacksSkiPage() {
@@ -36,6 +39,9 @@ export default async function PacksSkiPage() {
 
   return (
     <>
+      {allPacks.length > 0 && (
+        <JsonLd data={productListJsonLd(skiPacks(), "/packs-ski")} />
+      )}
       <section className="relative isolate overflow-hidden">
         <Image
           src="/services/vacancier.jpg"

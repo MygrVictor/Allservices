@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { LegalPage, LegalSection, Todo } from "@/components/legal-page";
 import { SITE } from "@/lib/site-config";
 
-export const metadata: Metadata = { title: "Mentions légales" };
+export const metadata: Metadata = pageMetadata({
+  title: "Mentions légales",
+  description:
+    "Mentions légales du site All Services Montagne, conciergerie et laverie aux Arcs 1800 et 2000.",
+  path: "/mentions-legales",
+});
 
 export default function MentionsLegalesPage() {
   return (

@@ -2,8 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LegalPage, LegalSection, Todo } from "@/components/legal-page";
 import { SITE } from "@/lib/site-config";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Conditions générales de vente" };
+export const metadata: Metadata = pageMetadata({
+  title: "Conditions générales de vente",
+  description:
+    "Conditions générales de vente d'All Services Montagne : location de linge, services de conciergerie et location de ski aux Arcs.",
+  path: "/cgv",
+});
 
 export default function CgvPage() {
   return (
