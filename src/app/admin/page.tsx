@@ -32,6 +32,7 @@ type AdminPageProps = {
     q?: string;
     date?: string;
     residence?: string;
+    type?: string;
     audience?: string;
     page?: string;
     periode?: string;
@@ -145,6 +146,11 @@ export default async function AdminOrdersPage({
   const q = searchParams.q?.trim();
   const residence = pick(Residence, searchParams.residence);
   const audience = pick(TargetAudience, searchParams.audience);
+  // Type de commande : ski (location Skiset) ou linge (linge, services, livraison).
+  const type =
+    searchParams.type === "ski" || searchParams.type === "linge"
+      ? searchParams.type
+      : undefined;
   const date = searchParams.date;
   const page = Math.max(1, Number(searchParams.page) || 1);
   const hasCustom = Boolean(searchParams.du || searchParams.au);
@@ -168,6 +174,17 @@ export default async function AdminOrdersPage({
       : {}),
     ...(residence ? { residence } : {}),
     ...(audience ? { targetAudience: audience } : {}),
+    ...(type
+      ? {
+          items: {
+            some: {
+              product: {
+                category: type === "ski" ? "ski" : { not: "ski" },
+              },
+            },
+          },
+        }
+      : {}),
     ...(date
       ? {
           dateArrivee: { lte: new Date(`${date}T23:59:59`) },
@@ -187,25 +204,65 @@ export default async function AdminOrdersPage({
       : {}),
   };
 
-  const [bookings, count, totals, byStation] = await Promise.all([
-    prisma.booking.findMany({
-      where,
-      include: { items: { include: { product: true } } },
-      orderBy: [{ createdAt: "desc" }],
-      take: PAGE_SIZE,
-      skip: (page - 1) * PAGE_SIZE,
-    }),
-    prisma.booking.count({ where }),
-    prisma.booking.aggregate({ where, _sum: { montantTotalCents: true } }),
-    prisma.booking.groupBy({
-      by: ["residence"],
-      where,
-      _sum: { montantTotalCents: true },
-      _count: { _all: true },
-    }),
-  ]);
+  const [bookings, count, totals, byStation, lines, skiOrders, lingeOrders] =
+    await Promise.all([
+      prisma.booking.findMany({
+        where,
+        include: { items: { include: { product: true } } },
+        orderBy: [{ createdAt: "desc" }],
+        take: PAGE_SIZE,
+        skip: (page - 1) * PAGE_SIZE,
+      }),
+      prisma.booking.count({ where }),
+      prisma.booking.aggregate({ where, _sum: { montantTotalCents: true } }),
+      prisma.booking.groupBy({
+        by: ["residence"],
+        where,
+        _sum: { montantTotalCents: true },
+        _count: { _all: true },
+      }),
+      // CA par type : somme des lignes (prix × quantité), ski à part.
+      prisma.bookingItem.findMany({
+        where: { booking: where },
+        select: {
+          unitPriceCents: true,
+          quantity: true,
+          booking: { select: { residence: true } },
+          product: { select: { category: true } },
+        },
+      }),
+      prisma.booking.count({
+        where: { ...where, items: { some: { product: { category: "ski" } } } },
+      }),
+      prisma.booking.count({
+        where: {
+          ...where,
+          items: { some: { product: { category: { not: "ski" } } } },
+        },
+      }),
+    ]);
 
-  const ca = totals._sum.montantTotalCents ?? 0;
+  let caSki = 0;
+  let caLinge = 0;
+  // CA par station, pour le type affiché (ski, linge ou les deux).
+  const stationCa = new Map<string, number>();
+  for (const line of lines) {
+    const amount = line.unitPriceCents * line.quantity;
+    const isSki = line.product.category === "ski";
+    if (isSki) caSki += amount;
+    else caLinge += amount;
+    if (!type || (type === "ski") === isSki) {
+      const key = line.booking.residence ?? "";
+      stationCa.set(key, (stationCa.get(key) ?? 0) + amount);
+    }
+  }
+  // Avec un filtre de type, le CA affiché est celui de ce type uniquement.
+  const ca =
+    type === "ski"
+      ? caSki
+      : type === "linge"
+        ? caLinge
+        : (totals._sum.montantTotalCents ?? 0);
   const panierMoyen = count > 0 ? Math.round(ca / count) : 0;
 
   const periodeHref = (key: string) => {
@@ -213,6 +270,7 @@ export default async function AdminOrdersPage({
     if (q) params.set("q", q);
     if (residence) params.set("residence", residence);
     if (audience) params.set("audience", audience);
+    if (type) params.set("type", type);
     if (date) params.set("date", date);
     params.set("periode", key);
     return `/admin?${params.toString()}`;
@@ -255,6 +313,7 @@ export default async function AdminOrdersPage({
             <input type="hidden" name="residence" value={residence} />
           )}
           {audience && <input type="hidden" name="audience" value={audience} />}
+          {type && <input type="hidden" name="type" value={type} />}
           <span className="text-slate-600">Période personnalisée :</span>
           <input
             type="date"
@@ -279,6 +338,11 @@ export default async function AdminOrdersPage({
           <div className="rounded-xl bg-slate-50 p-4">
             <p className="text-sm text-slate-600">
               Chiffre d&apos;affaires TTC
+              {type === "ski"
+                ? " · Ski"
+                : type === "linge"
+                  ? " · Linge et services"
+                  : ""}
             </p>
             <p className="text-2xl font-semibold text-ardoise">
               {formatEuros(ca)}
@@ -295,23 +359,53 @@ export default async function AdminOrdersPage({
             </p>
           </div>
         </div>
+        {!type && (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+              <p className="text-sm text-emerald-900">
+                Location de ski (Skiset)
+              </p>
+              <p className="text-2xl font-semibold text-ardoise">
+                {formatEuros(caSki)}
+              </p>
+              <p className="text-xs text-slate-600">
+                {skiOrders} commande{skiOrders > 1 ? "s" : ""} avec du ski
+              </p>
+            </div>
+            <div className="rounded-xl border border-sky-200 bg-sky-50 p-4">
+              <p className="text-sm text-sky-900">
+                Linge, services et livraison
+              </p>
+              <p className="text-2xl font-semibold text-ardoise">
+                {formatEuros(caLinge)}
+              </p>
+              <p className="text-xs text-slate-600">
+                {lingeOrders} commande{lingeOrders > 1 ? "s" : ""} avec du linge
+                / services
+              </p>
+            </div>
+          </div>
+        )}
         {byStation.length > 0 && (
           <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-700">
             {byStation.map((s) => (
               <li key={s.residence}>
                 {residenceLabel(s.residence)} :{" "}
-                <strong>{formatEuros(s._sum.montantTotalCents ?? 0)}</strong> (
-                {s._count._all} cmd)
+                <strong>
+                  {formatEuros(stationCa.get(s.residence ?? "") ?? 0)}
+                </strong>{" "}
+                ({s._count._all} cmd)
               </li>
             ))}
           </ul>
         )}
         <p className="mt-2 text-xs text-slate-500">
-          Basé sur la date de paiement de la commande.
+          Une commande avec du ski et du linge compte dans les deux : le CA est
+          réparti ligne par ligne. Basé sur la date de paiement de la commande.
         </p>
       </div>
 
-      <form className="mt-6 grid gap-3 rounded-[18px] border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <form className="mt-6 grid gap-3 rounded-[18px] border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6">
         {periode !== "perso" && (
           <input type="hidden" name="periode" value={periode} />
         )}
@@ -335,6 +429,15 @@ export default async function AdminOrdersPage({
           <option value="">Toutes stations</option>
           <option value="arc_1800">Arc 1800</option>
           <option value="arc_2000">Arc 2000</option>
+        </select>
+        <select
+          name="type"
+          defaultValue={type ?? ""}
+          className="rounded-lg border border-slate-300 px-3 py-2"
+        >
+          <option value="">Ski + linge</option>
+          <option value="ski">Ski uniquement</option>
+          <option value="linge">Linge et services</option>
         </select>
         <input
           name="date"
@@ -395,6 +498,18 @@ export default async function AdminOrdersPage({
                   {format(b.dateDepart, "dd/MM/yy", { locale: fr })}
                 </td>
                 <td className="px-4 py-3 text-slate-700">
+                  <span className="mb-1 flex gap-1">
+                    {b.items.some((i) => i.product.category === "ski") && (
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
+                        Ski
+                      </span>
+                    )}
+                    {b.items.some((i) => i.product.category !== "ski") && (
+                      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">
+                        Linge
+                      </span>
+                    )}
+                  </span>
                   {b.items
                     .map(
                       (i) =>
