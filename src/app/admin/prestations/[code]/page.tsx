@@ -4,11 +4,14 @@ import {
   DELIVERY_PRODUCT_CODE,
   englishFor,
   PRODUCTS,
+  SKI_MAX_DAYS,
   skiPriceForDays,
+  validSkiPrices,
   type CatalogProduct,
 } from "@/lib/catalog";
 import { loadSettings } from "@/lib/settings";
 import { CATEGORY_LABEL } from "@/lib/admin";
+import { SkiPriceGrid } from "@/components/ski-price-grid";
 import { deleteProduct, saveProduct } from "../../actions";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +43,16 @@ export default async function AdminProductEditPage({
     active: true,
     skier: isSki ? "adulte" : undefined,
   };
+  // Grille de prix du pack ski : celle du pack, sinon prorata de l'ancien tarif.
+  const skiGridInitial: (number | null)[] = Array.from(
+    { length: SKI_MAX_DAYS },
+    (_, i) =>
+      validSkiPrices(p.skiPrices)
+        ? p.skiPrices![i]
+        : p.priceCents > 0
+          ? skiPriceForDays(p, i + 1)
+          : null,
+  );
   const en = found ? englishFor(found) : { name: "", description: "" };
 
   return (
@@ -161,38 +174,18 @@ export default async function AdminProductEditPage({
 
         {isSki ? (
           <>
-            <fieldset className="grid gap-4 sm:grid-cols-2">
-              <label className="block text-sm">
-                <span className="font-semibold text-ardoise">
-                  Prix TTC pour 6 jours (€) *
-                </span>
-                <input
-                  name="price"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  required
-                  defaultValue={(p.priceCents / 100).toFixed(2)}
-                  className={input}
-                />
-                <span className="mt-1 block text-xs text-slate-500">
-                  {p.priceCents > 0
-                    ? `Soit ${(skiPriceForDays(p.priceCents, 1) / 100).toFixed(2)} € par jour : le client choisit de 1 à 14 jours et paie au prorata.`
-                    : "Le client choisit de 1 à 14 jours et paie au prorata (tarif 6 jours ÷ 6 × nombre de jours)."}
-                </span>
-              </label>
-              <label className="block text-sm">
-                <span className="font-semibold text-ardoise">Pack pour *</span>
-                <select
-                  name="skier"
-                  defaultValue={p.skier ?? "adulte"}
-                  className={input}
-                >
-                  <option value="adulte">Adulte</option>
-                  <option value="enfant">Enfant</option>
-                </select>
-              </label>
-            </fieldset>
+            <SkiPriceGrid initial={skiGridInitial} />
+            <label className="block text-sm sm:w-1/2">
+              <span className="font-semibold text-ardoise">Pack pour *</span>
+              <select
+                name="skier"
+                defaultValue={p.skier ?? "adulte"}
+                className={input}
+              >
+                <option value="adulte">Adulte</option>
+                <option value="enfant">Enfant</option>
+              </select>
+            </label>
           </>
         ) : (
           <>

@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
-import { isOrderable, type CatalogProduct } from "@/lib/catalog";
+import {
+  SKI_DEFAULT_DAYS,
+  isOrderable,
+  skiPriceForDays,
+  type CatalogProduct,
+} from "@/lib/catalog";
 
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL || "https://www.allservicesmontagne.com"
@@ -53,7 +58,11 @@ export function productListJsonLd(products: CatalogProduct[], path: string) {
             "@type": "Offer",
             url: `${SITE_URL}${path}`,
             priceCurrency: "EUR",
-            price: (p.priceCents / 100).toFixed(2),
+            price: (
+              (p.category === "ski"
+                ? skiPriceForDays(p, SKI_DEFAULT_DAYS)
+                : p.priceCents) / 100
+            ).toFixed(2),
             availability: isOrderable(p)
               ? "https://schema.org/InStock"
               : "https://schema.org/OutOfStock",

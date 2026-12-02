@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { formatEuros, PRODUCTS, skiPriceForDays } from "@/lib/catalog";
+import {
+  formatEuros,
+  PRODUCTS,
+  SKI_DEFAULT_DAYS,
+  skiPriceForDays,
+} from "@/lib/catalog";
 import { loadSettings } from "@/lib/settings";
 import { CATEGORY_LABEL } from "@/lib/admin";
 
@@ -71,10 +76,11 @@ function ProductTable({
                   (p.pricePending ?? "—")
                 ) : p.category === "ski" ? (
                   <>
-                    {formatEuros(p.priceCents)}
+                    {formatEuros(skiPriceForDays(p, SKI_DEFAULT_DAYS))}
                     <span className="block text-xs font-normal text-slate-500">
-                      pour 6 jours ·{" "}
-                      {formatEuros(skiPriceForDays(p.priceCents, 1))} / jour
+                      pour {SKI_DEFAULT_DAYS} jours · 1 j :{" "}
+                      {formatEuros(skiPriceForDays(p, 1))} · 15 j :{" "}
+                      {formatEuros(skiPriceForDays(p, 15))}
                     </span>
                   </>
                 ) : (
@@ -156,7 +162,7 @@ export default async function AdminProductsPage({
       />
       <ProductTable
         title="Packs de ski"
-        subtitle="Prix pour 6 jours, calculé au jour près selon la durée choisie par le client"
+        subtitle="Prix pour chaque durée de 1 à 15 jours, choisie par le client"
         products={PRODUCTS.filter(
           (p) => p.targetAudience === "vacancier" && p.category === "ski",
         )}

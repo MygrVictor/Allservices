@@ -22,8 +22,8 @@ export function generateMetadata() {
       "Ski rental in Les Arcs: adult and child packs",
     ),
     description: t(
-      "Louez votre matériel de ski aux Arcs 1800 et 2000 avec notre partenaire Skiset : packs adulte et enfant, de 1 à 14 jours. Bon envoyé par mail après paiement.",
-      "Rent your ski equipment in Les Arcs 1800 and 2000 with our partner Skiset: adult and child packs, from 1 to 14 days. Voucher emailed after payment.",
+      "Louez votre matériel de ski aux Arcs 1800 et 2000 avec notre partenaire Skiset : packs adulte et enfant, de 1 à 15 jours. Bon envoyé par mail après paiement.",
+      "Rent your ski equipment in Les Arcs 1800 and 2000 with our partner Skiset: adult and child packs, from 1 to 15 days. Voucher emailed after payment.",
     ),
     path: "/packs-ski",
   });
@@ -159,10 +159,7 @@ export default async function PacksSkiPage() {
 
                   <div className="border-t border-accent/20 pt-4">
                     {isOrderable(pack) ? (
-                      <SkiPackPricing
-                        code={pack.code}
-                        priceCents={pack.priceCents}
-                      />
+                      <SkiPackPricing pack={pack} />
                     ) : (
                       <p className="text-sm font-semibold text-slate-600">
                         {t("Pas disponible", "Not available")}
@@ -191,8 +188,8 @@ export default async function PacksSkiPage() {
                   icon: "⛷",
                   title: t("Choisissez", "Choose"),
                   text: t(
-                    "Vos packs et le nombre de jours de ski (de 1 à 14).",
-                    "Your packs and number of ski days (1 to 14).",
+                    "Vos packs et le nombre de jours de ski (de 1 à 15).",
+                    "Your packs and number of ski days (1 to 15).",
                   ),
                 },
                 {

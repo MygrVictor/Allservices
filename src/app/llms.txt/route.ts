@@ -16,7 +16,7 @@ ${STATIONS.map((s) => `- ${s.name} : ${s.address}. ${s.directions}`).join("\n")}
 
 ## Pages utiles
 - [Location de linge de lit (vacanciers)](${SITE_URL}/vacanciers) : réservation en ligne, retrait en agence ou livraison.
-- [Location de ski avec Skiset](${SITE_URL}/packs-ski) : packs adulte et enfant, de 1 à 14 jours, retrait la veille de l'arrivée à partir de ${SITE.skiPickupTime}.
+- [Location de ski avec Skiset](${SITE_URL}/packs-ski) : packs adulte et enfant, de 1 à 15 jours, retrait la veille de l'arrivée à partir de ${SITE.skiPickupTime}.
 - [Services pour propriétaires](${SITE_URL}/proprietaires) : remise de clefs, états des lieux, ménage, blanchisserie.
 - [Laverie et conciergerie](${SITE_URL}/laverie-conciergerie) : agences, laverie automatique 7j/7 24h/24 à Arc 2000.
 - [Questions fréquentes](${SITE_URL}/faq)

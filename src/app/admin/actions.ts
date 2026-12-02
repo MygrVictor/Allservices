@@ -7,6 +7,8 @@ import { redirect } from "next/navigation";
 import {
   DELIVERY_PRODUCT_CODE,
   PRODUCTS,
+  SKI_DEFAULT_DAYS,
+  SKI_MAX_DAYS,
   type Audience,
   type CatalogProduct,
   type ProductCategory,
@@ -61,7 +63,18 @@ export async function saveProduct(formData: FormData) {
   const category = text("category") as ProductCategory;
   // Le back-office ne gère que les prestations vacanciers (commande en ligne).
   const targetAudience: Audience = "vacancier";
-  const priceCents = eurosToCents(formData.get("price"));
+  // Pack ski : grille de prix de 1 à 15 jours ; le prix de référence est celui
+  // de 6 jours. Linge et services : prix unique.
+  const skiPrices = Array.from({ length: SKI_MAX_DAYS }, (_, i) =>
+    eurosToCents(formData.get(`skiPrice${i + 1}`)),
+  );
+  const skiGridOk = skiPrices.every((p): p is number => p !== null);
+  const priceCents =
+    category === "ski"
+      ? skiGridOk
+        ? skiPrices[SKI_DEFAULT_DAYS - 1]
+        : null
+      : eurosToCents(formData.get("price"));
   const existingCode = text("code");
 
   const isSki = category === "ski";
@@ -116,7 +129,7 @@ export async function saveProduct(formData: FormData) {
     nameEn: text("nameEn") || undefined,
     descriptionEn: text("descriptionEn") || undefined,
     priceCents,
-    // Le ski se facture au jour (tarif 6 jours ÷ 6) : pas de supplément 8e jour.
+    // Le ski se facture selon la grille de durée : pas de supplément 8e jour.
     extraDayCents: isSki
       ? undefined
       : eurosToCents(formData.get("extraDay")) || undefined,
@@ -132,6 +145,7 @@ export async function saveProduct(formData: FormData) {
         : existing?.residence,
     skier:
       isSki && (skier === "adulte" || skier === "enfant") ? skier : undefined,
+    skiPrices: isSki && skiGridOk ? (skiPrices as number[]) : undefined,
     pricePending: isSki ? undefined : pricePending || undefined,
     photo,
   };

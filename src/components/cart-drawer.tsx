@@ -197,8 +197,8 @@ export function CartDrawer({
           {items.some((item) => item.category === "ski") && (
             <p className="-mt-2 mb-4 text-xs text-slate-600">
               {t(
-                "Location de ski : tarif 6 jours divisé par 6, facturé au nombre de jours choisi (indépendant de la durée de location du linge).",
-                "Ski rental: 6-day rate divided by 6, billed for the number of days you choose (independent of the linen rental period).",
+                "Location de ski : prix selon le pack et le nombre de jours choisi (indépendant de la durée de location du linge).",
+                "Ski rental: price depends on the pack and the number of days you choose (independent of the linen rental period).",
               )}
             </p>
           )}

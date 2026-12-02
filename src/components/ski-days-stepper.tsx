@@ -8,11 +8,12 @@ import {
   SKI_MIN_DAYS,
   formatEuros,
   skiPriceForDays,
+  type CatalogProduct,
 } from "@/lib/catalog";
 import { makeT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** Choix du nombre de jours de location de ski d'un pack (1 à 14 jours). */
+/** Choix du nombre de jours de location de ski d'un pack (1 à 15 jours). */
 export function SkiDaysStepper({
   code,
   className,
@@ -55,33 +56,31 @@ export function SkiDaysStepper({
   );
 }
 
-/** Bloc prix d'une carte pack : durée au choix, prix du pack et prix / jour. */
+/** Bloc prix d'une carte pack : durée au choix, prix pour cette durée et prix / jour. */
 export function SkiPackPricing({
-  code,
-  priceCents,
+  pack,
 }: {
-  code: string;
-  priceCents: number;
+  pack: Pick<CatalogProduct, "code" | "priceCents" | "skiPrices">;
 }) {
   const { skiDays } = useCart();
   const locale = useLocale();
   const t = makeT(locale);
-  const days = skiDays[code] ?? SKI_DEFAULT_DAYS;
+  const days = skiDays[pack.code] ?? SKI_DEFAULT_DAYS;
+  const total = skiPriceForDays(pack, days);
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium text-slate-700">
           {t("Durée de location", "Rental duration")}
         </span>
-        <SkiDaysStepper code={code} />
+        <SkiDaysStepper code={pack.code} />
       </div>
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-2xl font-bold text-accent">
-          {formatEuros(skiPriceForDays(priceCents, days), locale)}
+          {formatEuros(total, locale)}
         </span>
         <span className="text-xs text-slate-600">
-          {t("soit", "i.e.")}{" "}
-          {formatEuros(skiPriceForDays(priceCents, 1), locale)} /{" "}
+          {t("soit", "i.e.")} {formatEuros(Math.round(total / days), locale)} /{" "}
           {t("jour", "day")}
         </span>
       </div>

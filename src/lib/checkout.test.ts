@@ -220,9 +220,9 @@ describe("location de ski : durée indépendante du séjour", () => {
     expect(order(3, "2026-12-15")!.lines[0].rentalDays).toBe(3);
   });
 
-  it("borne la durée (1 à 14 jours) et applique 6 jours par défaut", () => {
+  it("borne la durée (1 à 15 jours) et applique 6 jours par défaut", () => {
     expect(order(undefined, "2026-12-08")!.totalCents).toBe(11270);
-    expect(order(99, "2026-12-08")!.lines[0].rentalDays).toBe(14);
+    expect(order(99, "2026-12-08")!.lines[0].rentalDays).toBe(15);
     expect(order(0, "2026-12-08")!.lines[0].rentalDays).toBe(1);
   });
 });
@@ -248,13 +248,55 @@ describe("livraison : réservée au linge", () => {
   it("n'ajoute pas de livraison à un panier 100 % ski", () => {
     const res = order([ski.code]);
     expect(res.lines.map((l) => l.product.code)).toEqual([ski.code]);
-    expect(res.totalCents).toBe(skiPriceForDays(11270, 6));
+    expect(res.totalCents).toBe(skiPriceForDays(ski, 6));
   });
 
   it("ajoute la livraison dès qu'il y a du linge, même avec du ski", () => {
     const res = order([ski.code, linen.code]);
     expect(res.lines.map((l) => l.product.code)).toContain(
       DELIVERY_PRODUCT_CODE,
+    );
+  });
+});
+
+describe("location de ski : grille de prix par durée (1 à 15 jours)", () => {
+  // Grille Découverte adulte Skiset 2026/27 avec 45 % de remise (en centimes).
+  const prices = [
+    41, 82, 123, 164, 198, 205, 234, 263, 292, 321, 350, 379, 408, 437, 466,
+  ].map((euros) => Math.round(euros * 55));
+  const pack: CatalogProduct = {
+    ...SKI_PACK,
+    priceCents: prices[5],
+    skiPrices: prices,
+  };
+  const order = (rentalDays: number | undefined) =>
+    buildOrderLines(
+      {
+        ...base,
+        dateArrivee: "2026-12-01",
+        dateDepart: "2026-12-08",
+        items: [{ productCode: pack.code, quantity: 1, rentalDays }],
+      },
+      [pack],
+    )!;
+
+  it("applique le prix de la grille pour la durée choisie", () => {
+    expect(order(1).totalCents).toBe(2255);
+    expect(order(3).totalCents).toBe(6765);
+    expect(order(6).totalCents).toBe(11275);
+    expect(order(15).totalCents).toBe(25630);
+  });
+
+  it("utilise 6 jours par défaut et borne à 15 jours", () => {
+    expect(order(undefined).totalCents).toBe(11275);
+    expect(order(40).lines[0].rentalDays).toBe(15);
+    expect(order(40).totalCents).toBe(25630);
+  });
+
+  it("ignore une grille invalide et retombe sur le prorata du tarif 6 jours", () => {
+    const broken = { ...pack, skiPrices: [1, 2, 3] };
+    expect(skiPriceForDays(broken, 3)).toBe(
+      Math.round((broken.priceCents * 3) / 6),
     );
   });
 });

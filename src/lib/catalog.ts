@@ -39,6 +39,11 @@ export type CatalogProduct = {
   descriptionEn?: string;
   /** Photo de la prestation (URL, ex. /api/images/xxx). */
   photo?: string;
+  /**
+   * Packs ski : prix TTC en centimes pour 1, 2, … 15 jours (index 0 = 1 jour).
+   * Sans grille, le prix est proratisé à partir de priceCents (tarif 6 jours).
+   */
+  skiPrices?: number[];
 };
 
 /** Nombre de jours de location couverts par le prix de base. */
@@ -62,11 +67,11 @@ export function unitPriceForStay(
   return product.priceCents + (product.extraDayCents ?? 0) * extraDays;
 }
 
-/** Location de ski : le prix du pack est un tarif 6 jours, proratisé au jour. */
+/** Location de ski : durées proposées (1 à 15 jours), 6 jours par défaut. */
 export const SKI_PRICE_DAYS = 6;
 export const SKI_DEFAULT_DAYS = 6;
 export const SKI_MIN_DAYS = 1;
-export const SKI_MAX_DAYS = 14;
+export const SKI_MAX_DAYS = 15;
 
 /** Durée de location de ski valide (entier entre SKI_MIN_DAYS et SKI_MAX_DAYS). */
 export function clampSkiDays(days?: number): number {
@@ -75,9 +80,27 @@ export function clampSkiDays(days?: number): number {
   return Math.min(SKI_MAX_DAYS, Math.max(SKI_MIN_DAYS, n));
 }
 
-/** Prix d'un pack ski pour N jours = tarif 6 jours ÷ 6 × N (au centime). */
-export function skiPriceForDays(priceCents: number, days?: number): number {
-  return Math.round((priceCents * clampSkiDays(days)) / SKI_PRICE_DAYS);
+/** Grille de prix valide : 15 montants entiers positifs ou nuls (centimes). */
+export function validSkiPrices(prices?: number[]): number[] | undefined {
+  return Array.isArray(prices) &&
+    prices.length === SKI_MAX_DAYS &&
+    prices.every((p) => Number.isInteger(p) && p >= 0)
+    ? prices
+    : undefined;
+}
+
+/**
+ * Prix d'un pack ski pour N jours : grille du pack (1 à 15 jours), sinon
+ * tarif 6 jours ÷ 6 × N (au centime).
+ */
+export function skiPriceForDays(
+  pack: Pick<CatalogProduct, "priceCents" | "skiPrices">,
+  days?: number,
+): number {
+  const n = clampSkiDays(days);
+  const grid = validSkiPrices(pack.skiPrices);
+  if (grid) return grid[n - 1];
+  return Math.round((pack.priceCents * n) / SKI_PRICE_DAYS);
 }
 
 /**
@@ -85,13 +108,16 @@ export function skiPriceForDays(priceCents: number, days?: number): number {
  * location (rentalDays), indépendante de la durée du séjour / du linge.
  */
 export function unitPriceForItem(
-  item: Pick<CatalogProduct, "priceCents" | "extraDayCents" | "category"> & {
+  item: Pick<
+    CatalogProduct,
+    "priceCents" | "extraDayCents" | "category" | "skiPrices"
+  > & {
     rentalDays?: number;
   },
   stayDaysCount: number,
 ): number {
   return item.category === "ski"
-    ? skiPriceForDays(item.priceCents, item.rentalDays)
+    ? skiPriceForDays(item, item.rentalDays)
     : unitPriceForStay(item, stayDaysCount);
 }
 

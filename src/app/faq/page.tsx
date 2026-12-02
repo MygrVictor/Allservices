@@ -43,7 +43,7 @@ export default async function FaqPage() {
     : "";
   const cheapestSkiDay = skiPacks()
     .filter(isOrderable)
-    .map((p) => skiPriceForDays(p.priceCents, 1))
+    .map((p) => skiPriceForDays(p, 1))
     .sort((a, b) => a - b)[0];
 
   const faqs: { q: string; a: string }[] = [
@@ -90,8 +90,8 @@ export default async function FaqPage() {
         "How does ski rental with Skiset work?",
       ),
       a: t(
-        `Choisissez vos packs adulte ou enfant sur la page Packs ski, puis le nombre de jours (de 1 à 14). Le prix est le tarif 6 jours divisé par 6, multiplié par le nombre de jours${cheapestSkiDay ? `, à partir de ${formatEuros(cheapestSkiDay, locale)} par jour` : ""}. Après paiement, vous recevez un bon par email et vous retirez le matériel chez notre partenaire Skiset, dans la station choisie au moment du paiement.`,
-        `Choose your adult or child packs on the Ski packs page, then the number of days (1 to 14). The price is the 6-day rate divided by 6, times the number of days${cheapestSkiDay ? `, from ${formatEuros(cheapestSkiDay, locale)} per day` : ""}. After payment you receive a voucher by email and collect the equipment from our partner Skiset, in the resort you chose at checkout.`,
+        `Choisissez vos packs adulte ou enfant sur la page Packs ski, puis le nombre de jours (de 1 à 15). Le prix dépend du pack et de la durée (dégressif : plus vous louez longtemps, moins le jour coûte)${cheapestSkiDay ? `, à partir de ${formatEuros(cheapestSkiDay, locale)} la journée` : ""}. Après paiement, vous recevez un bon par email et vous retirez le matériel chez notre partenaire Skiset, dans la station choisie au moment du paiement.`,
+        `Choose your adult or child packs on the Ski packs page, then the number of days (1 to 15). The price depends on the pack and the duration (the longer you rent, the cheaper each day)${cheapestSkiDay ? `, from ${formatEuros(cheapestSkiDay, locale)} for one day` : ""}. After payment you receive a voucher by email and collect the equipment from our partner Skiset, in the resort you chose at checkout.`,
       ),
     },
     {
