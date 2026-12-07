@@ -15,6 +15,25 @@ const nextConfig = {
     return [
       // Page « Bons plans » supprimée : contenu intégré en bandeau sur l'accueil
       { source: "/bons-plans", destination: "/", statusCode: 301 },
+      // Anciennes adresses de la boutique WooCommerce (encore connues de Google)
+      {
+        source: "/produit/avec-etat-des-lieux-de-sortie",
+        destination: "/proprietaires",
+        statusCode: 301,
+      },
+      { source: "/produit/:slug*", destination: "/vacanciers", statusCode: 301 },
+      {
+        source: "/categorie-produit/:slug*",
+        destination: "/vacanciers",
+        statusCode: 301,
+      },
+      { source: "/boutique", destination: "/vacanciers", statusCode: 301 },
+      { source: "/panier", destination: "/vacanciers", statusCode: 301 },
+      {
+        source: "/laverie",
+        destination: "/laverie-conciergerie",
+        statusCode: 301,
+      },
       // Formulaire de réservation fusionné dans la page Vacanciers
       {
         source: "/reservation",
