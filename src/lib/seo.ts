@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import {
+  DELIVERY_PRODUCT_CODE,
+  PRODUCTS,
   SKI_DEFAULT_DAYS,
   isOrderable,
   skiPriceForDays,
@@ -38,8 +40,53 @@ export function pageMetadata({
 
 export const NOINDEX: Metadata = { robots: { index: false, follow: false } };
 
+/**
+ * Politique de retour : locations à date fixe (linge, ski), sans droit de
+ * rétractation (CGV, art. 6 — article L221-28 12° du Code de la consommation).
+ */
+const RETURN_POLICY = {
+  "@type": "MerchantReturnPolicy",
+  applicableCountry: "FR",
+  returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted",
+};
+
+/**
+ * Livraison du linge dans le logement le jour d'arrivée, au tarif du produit
+ * « livraison » (réglable dans le back-office). Le ski se retire en magasin
+ * Skiset : pas de livraison, donc pas de shippingDetails.
+ */
+function lingeShippingDetails() {
+  const delivery = PRODUCTS.find((p) => p.code === DELIVERY_PRODUCT_CODE);
+  if (!delivery || !isOrderable(delivery)) return undefined;
+  return {
+    "@type": "OfferShippingDetails",
+    shippingRate: {
+      "@type": "MonetaryAmount",
+      value: delivery.priceCents / 100,
+      currency: "EUR",
+    },
+    shippingDestination: { "@type": "DefinedRegion", addressCountry: "FR" },
+    deliveryTime: {
+      "@type": "ShippingDeliveryTime",
+      handlingTime: {
+        "@type": "QuantitativeValue",
+        minValue: 0,
+        maxValue: 1,
+        unitCode: "DAY",
+      },
+      transitTime: {
+        "@type": "QuantitativeValue",
+        minValue: 0,
+        maxValue: 1,
+        unitCode: "DAY",
+      },
+    },
+  };
+}
+
 /** Données structurées « liste de produits avec prix » construites depuis le catalogue. */
 export function productListJsonLd(products: CatalogProduct[], path: string) {
+  const shippingDetails = lingeShippingDetails();
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
@@ -67,6 +114,10 @@ export function productListJsonLd(products: CatalogProduct[], path: string) {
               ? "https://schema.org/InStock"
               : "https://schema.org/OutOfStock",
             seller: { "@type": "Organization", name: "All Services Montagne" },
+            ...(p.category !== "ski" && shippingDetails
+              ? { shippingDetails }
+              : {}),
+            hasMerchantReturnPolicy: RETURN_POLICY,
           },
         },
       })),
