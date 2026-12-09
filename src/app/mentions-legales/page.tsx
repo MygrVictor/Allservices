@@ -57,6 +57,21 @@ export default function MentionsLegalesPage() {
         </p>
       </LegalSection>
 
+      <LegalSection title="Conception et réalisation">
+        <p>
+          Site conçu et développé par{" "}
+          <a
+            href="https://hvcagency.fr"
+            target="_blank"
+            rel="noopener"
+            className="underline"
+          >
+            HVC Agency
+          </a>
+          .
+        </p>
+      </LegalSection>
+
       <LegalSection title="Propriété intellectuelle">
         <p>
           L&apos;ensemble des contenus du site (textes, logo, photographies,
