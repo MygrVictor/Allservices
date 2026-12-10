@@ -38,7 +38,7 @@ const nextConfig = {
       {
         source: "/reservation",
         destination: "/vacanciers#reserver",
-        permanent: false,
+        statusCode: 301,
       },
     ];
   },

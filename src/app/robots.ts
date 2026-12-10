@@ -13,7 +13,9 @@ export default function robots(): MetadataRoute.Robots {
         "/commande",
         "/paiement",
         "/espace-pro",
-        "/reservation",
+        // Seulement les sous-pages (confirmation de paiement) : /reservation
+        // elle-même redirige vers /vacanciers et Google doit voir la redirection.
+        "/reservation/",
       ],
     },
     sitemap: `${SITE_URL}/sitemap.xml`,
