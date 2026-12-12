@@ -342,7 +342,48 @@ export default async function AdminOrdersPage({
         </div>
       </form>
 
-      <div className="mt-6 overflow-x-auto rounded-[18px] border border-slate-200 bg-white">
+      {/* Version imprimable : une fiche par commande, avec le détail des articles */}
+      <div className="hidden print:block">
+        {bookings.length === 0 && <p>Aucune commande pour ces critères.</p>}
+        {bookings.map((b) => (
+          <div
+            key={b.id}
+            className="break-inside-avoid border-b border-slate-400 py-3 text-sm"
+          >
+            <div className="flex items-baseline justify-between gap-4">
+              <p className="text-base font-bold">
+                N° {b.orderNumber} — {b.clientNom}
+                {b.clientTelephone ? ` — ${b.clientTelephone}` : ""}
+              </p>
+              <p className="whitespace-nowrap font-bold">
+                {formatEuros(b.montantTotalCents)}
+              </p>
+            </div>
+            <p className="mt-0.5">
+              <strong>Arrivée</strong>{" "}
+              {format(b.dateArrivee, "EEE dd/MM/yyyy", { locale: fr })}
+              {b.creneauLivraison ? ` (${b.creneauLivraison})` : ""} ·{" "}
+              <strong>Départ</strong>{" "}
+              {format(b.dateDepart, "EEE dd/MM/yyyy", { locale: fr })} ·{" "}
+              {residenceLabel(b.residence)}
+              {b.propertyReference ? ` · ${b.propertyReference}` : ""}
+            </p>
+            <ul className="mt-1 list-disc pl-6">
+              {b.items.map((i) => (
+                <li key={i.id}>
+                  <strong>{i.quantity} ×</strong>{" "}
+                  {withRentalDays(i.product.name, i.rentalDays)}
+                </li>
+              ))}
+            </ul>
+            {b.notes && (
+              <p className="mt-1 italic">Notes : {b.notes}</p>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-6 overflow-x-auto rounded-[18px] border border-slate-200 bg-white print:hidden">
         <table className="w-full min-w-[860px] text-left text-sm print:min-w-0 print:text-xs">
           <thead className="bg-slate-50 text-slate-600">
             <tr>

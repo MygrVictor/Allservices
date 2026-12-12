@@ -63,3 +63,15 @@ h1.hero-title + p {
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
+
+/* Impression (liste des arrivées / départs du back-office) : pas d'en-tête ni de pied de page du site. */
+@media print {
+  body > header,
+  header.sticky,
+  body footer {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
+}
