@@ -81,7 +81,7 @@ export async function sendBookingEmails(payload: EmailPayload) {
   const docLabel = (kind: "linge" | "ski") =>
     kind === "ski"
       ? `Bon de retrait ski (à présenter ${skiShop})`
-      : "Bon de commande linge / conciergerie";
+      : "Bon de commande";
   const fmtDay = (d: Date) => format(d, "EEEE d MMMM yyyy", { locale: fr });
   const skiText = skiItems.length
     ? `Retrait de votre matériel de ski :\n` +

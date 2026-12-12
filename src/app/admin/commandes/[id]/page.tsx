@@ -76,7 +76,7 @@ export default async function AdminOrderPage({
               href={`/api/admin/bon-de-commande/${b.id}?type=${kind}`}
               className="rounded-full bg-sapin px-5 py-2.5 text-sm font-semibold text-white hover:bg-sapin/90"
             >
-              {kind === "ski" ? "Bon ski Skiset (PDF)" : "Bon linge (PDF)"}
+              {kind === "ski" ? "Bon ski Skiset (PDF)" : "Bon de commande (PDF)"}
             </a>
           ))}
         </div>

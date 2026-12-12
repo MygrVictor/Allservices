@@ -38,7 +38,7 @@ export function orderPdfKinds(booking: {
 }
 
 export function orderPdfFilename(orderNumber: number, kind?: OrderPdfKind) {
-  return `bon-${kind === "ski" ? "ski-skiset" : kind === "linge" ? "linge" : "de-commande"}-${orderNumber}.pdf`;
+  return `bon-${kind === "ski" ? "ski-skiset" : "de-commande"}-${orderNumber}.pdf`;
 }
 
 export async function loadOrderForPdf(
