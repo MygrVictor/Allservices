@@ -1,197 +1,37 @@
 import Link from "next/link";
-import {
-  BookingStatus,
-  Prisma,
-  Residence,
-  TargetAudience,
-} from "@prisma/client";
-import {
-  endOfDay,
-  endOfMonth,
-  endOfWeek,
-  endOfYear,
-  format,
-  startOfDay,
-  startOfMonth,
-  startOfWeek,
-  startOfYear,
-  subDays,
-  subMonths,
-  subWeeks,
-  subYears,
-} from "date-fns";
+import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { formatEuros } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { residenceLabel } from "@/lib/admin";
+import {
+  MODES,
+  PERIODES,
+  buildOrderQuery,
+  type OrderFilterParams,
+} from "@/lib/admin-orders";
+import { PrintButton } from "@/components/print-button";
 
 export const dynamic = "force-dynamic";
 
-type AdminPageProps = {
-  searchParams: {
-    q?: string;
-    date?: string;
-    residence?: string;
-    audience?: string;
-    page?: string;
-    periode?: string;
-    du?: string;
-    au?: string;
-  };
-};
-
-const PAGE_SIZE = 50;
-
-const PERIODES = [
-  { key: "aujourdhui", label: "Aujourd'hui" },
-  { key: "hier", label: "Hier" },
-  { key: "semaine", label: "Cette semaine" },
-  { key: "semaine-derniere", label: "Semaine dernière" },
-  { key: "mois", label: "Ce mois-ci" },
-  { key: "mois-dernier", label: "Mois dernier" },
-  { key: "annee", label: "Cette année" },
-  { key: "annee-derniere", label: "Année dernière" },
-  { key: "tout", label: "Tout" },
-] as const;
-
-function parseDay(v?: string) {
-  if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return undefined;
-  const d = new Date(`${v}T00:00:00`);
-  return Number.isNaN(d.getTime()) ? undefined : d;
-}
-
-function periodRange(
-  periode: string | undefined,
-  du?: string,
-  au?: string,
-): { from?: Date; to?: Date; label: string } {
-  const now = new Date();
-  const wk = { weekStartsOn: 1 as const };
-  const fromCustom = parseDay(du);
-  const toCustom = parseDay(au);
-  if (fromCustom || toCustom) {
-    return {
-      from: fromCustom ? startOfDay(fromCustom) : undefined,
-      to: toCustom ? endOfDay(toCustom) : undefined,
-      label: `${fromCustom ? format(fromCustom, "dd/MM/yyyy") : "…"} → ${
-        toCustom ? format(toCustom, "dd/MM/yyyy") : "…"
-      }`,
-    };
-  }
-  switch (periode) {
-    case "aujourdhui":
-      return { from: startOfDay(now), to: endOfDay(now), label: "Aujourd'hui" };
-    case "hier": {
-      const d = subDays(now, 1);
-      return { from: startOfDay(d), to: endOfDay(d), label: "Hier" };
-    }
-    case "semaine":
-      return {
-        from: startOfWeek(now, wk),
-        to: endOfWeek(now, wk),
-        label: "Cette semaine",
-      };
-    case "semaine-derniere": {
-      const d = subWeeks(now, 1);
-      return {
-        from: startOfWeek(d, wk),
-        to: endOfWeek(d, wk),
-        label: "Semaine dernière",
-      };
-    }
-    case "mois-dernier": {
-      const d = subMonths(now, 1);
-      return {
-        from: startOfMonth(d),
-        to: endOfMonth(d),
-        label: format(d, "MMMM yyyy", { locale: fr }),
-      };
-    }
-    case "annee":
-      return {
-        from: startOfYear(now),
-        to: endOfYear(now),
-        label: `Année ${format(now, "yyyy")}`,
-      };
-    case "annee-derniere": {
-      const d = subYears(now, 1);
-      return {
-        from: startOfYear(d),
-        to: endOfYear(d),
-        label: `Année ${format(d, "yyyy")}`,
-      };
-    }
-    case "tout":
-      return { label: "Depuis le début" };
-    case "mois":
-    default:
-      return {
-        from: startOfMonth(now),
-        to: endOfMonth(now),
-        label: format(now, "MMMM yyyy", { locale: fr }),
-      };
-  }
-}
-
-function pick<T extends string>(values: Record<string, T>, v?: string) {
-  return v && (Object.values(values) as string[]).includes(v)
-    ? (v as T)
-    : undefined;
-}
+type AdminPageProps = { searchParams: OrderFilterParams };
 
 export default async function AdminOrdersPage({
   searchParams,
 }: AdminPageProps) {
-  const q = searchParams.q?.trim();
-  const residence = pick(Residence, searchParams.residence);
-  const audience = pick(TargetAudience, searchParams.audience);
-  const date = searchParams.date;
+  const { q, residence, audience, date, mode, periode, range, where, orderBy } =
+    buildOrderQuery(searchParams);
   const page = Math.max(1, Number(searchParams.page) || 1);
-  const hasCustom = Boolean(searchParams.du || searchParams.au);
-  const periode = hasCustom ? "perso" : (searchParams.periode ?? "mois");
-  const range = periodRange(
-    searchParams.periode,
-    searchParams.du,
-    searchParams.au,
-  );
-
-  const where: Prisma.BookingWhereInput = {
-    // Seules les commandes payées (les paniers abandonnés restent cachés).
-    status: BookingStatus.paid,
-    ...(range.from || range.to
-      ? {
-          createdAt: {
-            ...(range.from ? { gte: range.from } : {}),
-            ...(range.to ? { lte: range.to } : {}),
-          },
-        }
-      : {}),
-    ...(residence ? { residence } : {}),
-    ...(audience ? { targetAudience: audience } : {}),
-    ...(date
-      ? {
-          dateArrivee: { lte: new Date(`${date}T23:59:59`) },
-          dateDepart: { gte: new Date(`${date}T00:00:00`) },
-        }
-      : {}),
-    ...(q
-      ? {
-          OR: [
-            { id: { contains: q, mode: "insensitive" } },
-            { clientNom: { contains: q, mode: "insensitive" } },
-            { clientEmail: { contains: q, mode: "insensitive" } },
-            { clientTelephone: { contains: q } },
-            { propertyReference: { contains: q, mode: "insensitive" } },
-          ],
-        }
-      : {}),
-  };
+  const terrain = mode !== "commande";
+  // Vue terrain (arrivées/départs) : tout sur une page pour pouvoir l'imprimer.
+  const PAGE_SIZE = terrain ? 500 : 50;
+  const modeInfo = MODES.find((m) => m.key === mode)!;
 
   const [bookings, count, totals, byStation] = await Promise.all([
     prisma.booking.findMany({
       where,
       include: { items: { include: { product: true } } },
-      orderBy: [{ createdAt: "desc" }],
+      orderBy,
       take: PAGE_SIZE,
       skip: (page - 1) * PAGE_SIZE,
     }),
@@ -214,9 +54,25 @@ export default async function AdminOrdersPage({
     if (residence) params.set("residence", residence);
     if (audience) params.set("audience", audience);
     if (date) params.set("date", date);
+    params.set("sur", mode);
     params.set("periode", key);
     return `/admin?${params.toString()}`;
   };
+
+  const modeHref = (key: string) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (residence) params.set("residence", residence);
+    if (audience) params.set("audience", audience);
+    params.set("sur", key);
+    return `/admin?${params.toString()}`;
+  };
+  const exportHref = `/api/admin/commandes/export?${new URLSearchParams(
+    Object.entries(searchParams).filter(([k, v]) => v && k !== "page") as [
+      string,
+      string,
+    ][],
+  ).toString()}`;
 
   const pages = Math.max(1, Math.ceil(count / PAGE_SIZE));
   const pageHref = (p: number) => {
@@ -230,11 +86,46 @@ export default async function AdminOrdersPage({
 
   return (
     <section>
-      <h1 className="text-3xl text-ardoise">Commandes</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl text-ardoise">Commandes</h1>
+        <div className="flex gap-2 print:hidden">
+          <PrintButton />
+          <a
+            href={exportHref}
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-ardoise hover:bg-slate-50"
+          >
+            ⬇ Export Excel (CSV)
+          </a>
+        </div>
+      </div>
 
-      {/* Chiffre d'affaires par période */}
-      <div className="mt-6 rounded-[18px] border border-slate-200 bg-white p-4">
-        <div className="flex flex-wrap gap-2">
+      {/* Titre visible uniquement à l'impression */}
+      <p className="hidden text-lg font-semibold capitalize print:block">
+        {modeInfo.label} — {range.label}
+        {residence ? ` — ${residenceLabel(residence)}` : ""} ({count})
+      </p>
+
+      {/* Sur quelle date filtrer */}
+      <div className="mt-6 flex flex-wrap gap-2 print:hidden">
+        {MODES.map((m) => (
+          <Link
+            key={m.key}
+            href={modeHref(m.key)}
+            title={m.hint}
+            className={`rounded-lg border px-4 py-2 text-sm font-semibold ${
+              mode === m.key
+                ? "border-sapin bg-sapin text-white"
+                : "border-slate-300 text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            {m.label}
+          </Link>
+        ))}
+      </div>
+
+      {/* Période */}
+      <div className="mt-3 rounded-[18px] border border-slate-200 bg-white p-4 print:border-0 print:p-0">
+        <div className="flex flex-wrap gap-2 print:hidden">
           {PERIODES.map((p) => (
             <Link
               key={p.key}
@@ -249,7 +140,8 @@ export default async function AdminOrdersPage({
             </Link>
           ))}
         </div>
-        <form className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        <form className="mt-3 flex flex-wrap items-center gap-2 text-sm print:hidden">
+          <input type="hidden" name="sur" value={mode} />
           {q && <input type="hidden" name="q" value={q} />}
           {residence && (
             <input type="hidden" name="residence" value={residence} />
@@ -274,8 +166,10 @@ export default async function AdminOrdersPage({
           </button>
         </form>
 
-        <p className="mt-4 text-sm capitalize text-slate-600">{range.label}</p>
-        <div className="mt-2 grid gap-3 sm:grid-cols-3">
+        <p className="mt-4 text-sm capitalize text-slate-600 print:hidden">
+          {modeInfo.label} · {range.label}
+        </p>
+        <div className="mt-2 grid gap-3 sm:grid-cols-3 print:hidden">
           <div className="rounded-xl bg-slate-50 p-4">
             <p className="text-sm text-slate-600">
               Chiffre d&apos;affaires TTC
@@ -296,7 +190,7 @@ export default async function AdminOrdersPage({
           </div>
         </div>
         {byStation.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-slate-700">
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 print:hidden text-sm text-slate-700">
             {byStation.map((s) => (
               <li key={s.residence}>
                 {residenceLabel(s.residence)} :{" "}
@@ -306,12 +200,15 @@ export default async function AdminOrdersPage({
             ))}
           </ul>
         )}
-        <p className="mt-2 text-xs text-slate-500">
-          Basé sur la date de paiement de la commande.
+        <p className="mt-2 text-xs text-slate-500 print:hidden">
+          {mode === "commande"
+            ? "Chiffres basés sur la date de commande."
+            : "Chiffres basés sur les dates de séjour sélectionnées."}
         </p>
       </div>
 
-      <form className="mt-6 grid gap-3 rounded-[18px] border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <form className="mt-6 grid gap-3 rounded-[18px] border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5 print:hidden">
+        <input type="hidden" name="sur" value={mode} />
         {periode !== "perso" && (
           <input type="hidden" name="periode" value={periode} />
         )}
@@ -358,17 +255,17 @@ export default async function AdminOrdersPage({
       </form>
 
       <div className="mt-6 overflow-x-auto rounded-[18px] border border-slate-200 bg-white">
-        <table className="w-full min-w-[860px] text-left text-sm">
+        <table className="w-full min-w-[860px] text-left text-sm print:min-w-0 print:text-xs">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
               <th className="px-4 py-3">N°</th>
-              <th className="px-4 py-3">Passée le</th>
+              <th className="px-4 py-3">Arrivée</th>
+              <th className="px-4 py-3">Départ</th>
               <th className="px-4 py-3">Client</th>
-              <th className="px-4 py-3">Station</th>
-              <th className="px-4 py-3">Séjour</th>
+              <th className="px-4 py-3">Station / logement</th>
               <th className="px-4 py-3">Articles</th>
               <th className="px-4 py-3 text-right">Total</th>
-              <th className="px-4 py-3" />
+              <th className="px-4 py-3 print:hidden" />
             </tr>
           </thead>
           <tbody>
@@ -377,8 +274,16 @@ export default async function AdminOrdersPage({
                 <td className="whitespace-nowrap px-4 py-3 font-semibold">
                   {b.orderNumber}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3">
-                  {format(b.createdAt, "dd/MM/yyyy HH:mm", { locale: fr })}
+                <td className="whitespace-nowrap px-4 py-3 font-semibold">
+                  {format(b.dateArrivee, "EEE dd/MM/yy", { locale: fr })}
+                  {b.creneauLivraison && (
+                    <p className="font-normal text-slate-600">
+                      {b.creneauLivraison}
+                    </p>
+                  )}
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 font-semibold">
+                  {format(b.dateDepart, "EEE dd/MM/yy", { locale: fr })}
                 </td>
                 <td className="px-4 py-3">
                   <p className="font-semibold text-ardoise">{b.clientNom}</p>
@@ -389,10 +294,12 @@ export default async function AdminOrdersPage({
                 </td>
                 <td className="whitespace-nowrap px-4 py-3">
                   {residenceLabel(b.residence)}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3">
-                  {format(b.dateArrivee, "dd/MM", { locale: fr })} →{" "}
-                  {format(b.dateDepart, "dd/MM/yy", { locale: fr })}
+                  {b.propertyReference && (
+                    <p className="text-slate-600">{b.propertyReference}</p>
+                  )}
+                  <p className="text-xs text-slate-400 print:hidden">
+                    Commandé le {format(b.createdAt, "dd/MM/yy", { locale: fr })}
+                  </p>
                 </td>
                 <td className="px-4 py-3 text-slate-700">
                   {b.items
@@ -402,7 +309,7 @@ export default async function AdminOrdersPage({
                 <td className="whitespace-nowrap px-4 py-3 text-right font-semibold">
                   {formatEuros(b.montantTotalCents)}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3">
+                <td className="whitespace-nowrap px-4 py-3 print:hidden">
                   <Link
                     href={`/admin/commandes/${b.id}`}
                     className="font-semibold text-sapin hover:underline"
@@ -415,7 +322,7 @@ export default async function AdminOrdersPage({
             {bookings.length === 0 && (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="px-4 py-8 text-center text-slate-600"
                 >
                   Aucune commande pour ces critères.
@@ -427,7 +334,7 @@ export default async function AdminOrdersPage({
       </div>
 
       {pages > 1 && (
-        <div className="mt-4 flex items-center justify-center gap-4 text-sm">
+        <div className="mt-4 flex items-center justify-center gap-4 text-sm print:hidden">
           {page > 1 && (
             <Link href={pageHref(page - 1)} className="text-sapin">
               ← Précédent
