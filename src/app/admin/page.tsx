@@ -8,26 +8,29 @@ import {
   MODES,
   PERIODES,
   buildOrderQuery,
+  filterQueryString,
+  groupByDay,
   type OrderFilterParams,
 } from "@/lib/admin-orders";
-import { PrintButton } from "@/components/print-button";
 
 export const dynamic = "force-dynamic";
 
 type AdminPageProps = { searchParams: OrderFilterParams };
 
+const field =
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-sapin focus:outline-none focus:ring-2 focus:ring-sapin/20";
+
 export default async function AdminOrdersPage({
   searchParams,
 }: AdminPageProps) {
-  const { q, residence, audience, type, date, mode, periode, range, where, orderBy } =
+  const { q, residence, audience, type, mode, periode, range, where, orderBy } =
     buildOrderQuery(searchParams);
   const page = Math.max(1, Number(searchParams.page) || 1);
   const terrain = mode !== "commande";
-  // Vue terrain (arrivées/départs) : tout sur une page pour pouvoir l'imprimer.
+  // Vue terrain (arrivées/départs) : tout sur une page.
   const PAGE_SIZE = terrain ? 500 : 50;
-  const modeInfo = MODES.find((m) => m.key === mode)!;
 
-  const [bookings, count, totals, byStation, lines, skiOrders, lingeOrders] =
+  const [bookings, count, totals, lines, skiOrders, lingeOrders] =
     await Promise.all([
       prisma.booking.findMany({
         where,
@@ -38,19 +41,11 @@ export default async function AdminOrdersPage({
       }),
       prisma.booking.count({ where }),
       prisma.booking.aggregate({ where, _sum: { montantTotalCents: true } }),
-      prisma.booking.groupBy({
-        by: ["residence"],
-        where,
-        _sum: { montantTotalCents: true },
-        _count: { _all: true },
-      }),
-      // CA par type : somme des lignes (prix × quantité), ski à part.
       prisma.bookingItem.findMany({
         where: { booking: where },
         select: {
           unitPriceCents: true,
           quantity: true,
-          booking: { select: { residence: true } },
           product: { select: { category: true } },
         },
       }),
@@ -67,112 +62,93 @@ export default async function AdminOrdersPage({
 
   let caSki = 0;
   let caLinge = 0;
-  // CA par station, pour le type affiché (ski, linge ou les deux).
-  const stationCa = new Map<string, number>();
   for (const line of lines) {
     const amount = line.unitPriceCents * line.quantity;
-    const isSki = line.product.category === "ski";
-    if (isSki) caSki += amount;
+    if (line.product.category === "ski") caSki += amount;
     else caLinge += amount;
-    if (!type || (type === "ski") === isSki) {
-      const key = line.booking.residence ?? "";
-      stationCa.set(key, (stationCa.get(key) ?? 0) + amount);
-    }
   }
-  // Avec un filtre de type, le CA affiché est celui de ce type uniquement.
   const ca =
     type === "ski"
       ? caSki
       : type === "linge"
         ? caLinge
         : (totals._sum.montantTotalCents ?? 0);
-  const panierMoyen = count > 0 ? Math.round(ca / count) : 0;
 
-  const periodeHref = (key: string) => {
-    const params = new URLSearchParams();
-    if (q) params.set("q", q);
-    if (residence) params.set("residence", residence);
-    if (audience) params.set("audience", audience);
-    if (type) params.set("type", type);
-    if (date) params.set("date", date);
-    params.set("sur", mode);
-    params.set("periode", key);
-    return `/admin?${params.toString()}`;
+  const base = {
+    ...(q ? { q } : {}),
+    ...(residence ? { residence } : {}),
+    ...(audience ? { audience } : {}),
+    ...(type ? { type } : {}),
   };
+  const href = (extra: Record<string, string>) =>
+    `/admin?${new URLSearchParams({ ...base, sur: mode, ...extra }).toString()}`;
 
-  const modeHref = (key: string) => {
-    const params = new URLSearchParams();
-    if (q) params.set("q", q);
-    if (residence) params.set("residence", residence);
-    if (audience) params.set("audience", audience);
-    if (type) params.set("type", type);
-    params.set("sur", key);
-    return `/admin?${params.toString()}`;
-  };
-  const exportHref = `/api/admin/commandes/export?${new URLSearchParams(
-    Object.entries(searchParams).filter(([k, v]) => v && k !== "page") as [
-      string,
-      string,
-    ][],
-  ).toString()}`;
-
+  const printHref = `/admin/impression?${filterQueryString(searchParams)}`;
+  const exportHref = `/api/admin/commandes/export?${filterQueryString(searchParams)}`;
   const pages = Math.max(1, Math.ceil(count / PAGE_SIZE));
-  const pageHref = (p: number) => {
-    const params = new URLSearchParams();
-    for (const [k, v] of Object.entries(searchParams)) {
-      if (v) params.set(k, v);
-    }
-    params.set("page", String(p));
-    return `/admin?${params.toString()}`;
-  };
+  const pageHref = (p: number) =>
+    `/admin?${filterQueryString(searchParams, { page: String(p) })}`;
+
+  const groups = groupByDay(bookings, mode);
 
   return (
-    <section>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl text-ardoise">Commandes</h1>
-        <div className="flex gap-2 print:hidden">
-          <PrintButton />
+    <section className="pb-10">
+      {/* Titre + actions */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl text-ardoise sm:text-3xl">Commandes</h1>
+          <p className="mt-1 text-sm capitalize text-slate-600">
+            {MODES.find((m) => m.key === mode)?.label} · {range.label}
+          </p>
+        </div>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <Link
+            href={printHref}
+            target="_blank"
+            className="flex-1 rounded-lg bg-sapin px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm hover:bg-primary-dark sm:flex-none"
+          >
+            Imprimer la liste
+          </Link>
           <a
             href={exportHref}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-ardoise hover:bg-slate-50"
+            className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-center text-sm font-semibold text-ardoise hover:bg-slate-50 sm:flex-none"
           >
-            ⬇ Export Excel (CSV)
+            Export Excel
           </a>
         </div>
       </div>
 
-      {/* Titre visible uniquement à l'impression */}
-      <p className="hidden text-lg font-semibold capitalize print:block">
-        {modeInfo.label} — {range.label}
-        {residence ? ` — ${residenceLabel(residence)}` : ""} ({count})
-      </p>
+      {/* Filtres */}
+      <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Rechercher par
+        </p>
+        <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
+          {MODES.map((m) => (
+            <Link
+              key={m.key}
+              href={href({ sur: m.key })}
+              title={m.hint}
+              className={`shrink-0 rounded-lg border px-4 py-2 text-sm font-semibold ${
+                mode === m.key
+                  ? "border-sapin bg-sapin text-white"
+                  : "border-slate-300 text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {m.label}
+            </Link>
+          ))}
+        </div>
 
-      {/* Sur quelle date filtrer */}
-      <div className="mt-6 flex flex-wrap gap-2 print:hidden">
-        {MODES.map((m) => (
-          <Link
-            key={m.key}
-            href={modeHref(m.key)}
-            title={m.hint}
-            className={`rounded-lg border px-4 py-2 text-sm font-semibold ${
-              mode === m.key
-                ? "border-sapin bg-sapin text-white"
-                : "border-slate-300 text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            {m.label}
-          </Link>
-        ))}
-      </div>
-
-      {/* Période */}
-      <div className="mt-3 rounded-[18px] border border-slate-200 bg-white p-4 print:border-0 print:p-0">
-        <div className="flex flex-wrap gap-2 print:hidden">
+        <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          Période
+        </p>
+        <div className="-mx-1 mt-2 flex gap-2 overflow-x-auto px-1 pb-1">
           {PERIODES.map((p) => (
             <Link
               key={p.key}
-              href={periodeHref(p.key)}
-              className={`rounded-full border px-3 py-1.5 text-sm ${
+              href={href({ periode: p.key })}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${
                 periode === p.key
                   ? "border-ardoise bg-ardoise text-white"
                   : "border-slate-300 text-slate-700 hover:bg-slate-50"
@@ -182,305 +158,261 @@ export default async function AdminOrdersPage({
             </Link>
           ))}
         </div>
-        <form className="mt-3 flex flex-wrap items-center gap-2 text-sm print:hidden">
+
+        <form className="mt-4 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2 lg:grid-cols-12">
           <input type="hidden" name="sur" value={mode} />
-          {q && <input type="hidden" name="q" value={q} />}
-          {residence && (
-            <input type="hidden" name="residence" value={residence} />
-          )}
-          {audience && <input type="hidden" name="audience" value={audience} />}
-          {type && <input type="hidden" name="type" value={type} />}
-          <span className="text-slate-600">Période personnalisée :</span>
-          <input
-            type="date"
-            name="du"
-            defaultValue={searchParams.du ?? ""}
-            className="rounded-lg border border-slate-300 px-2 py-1.5"
-          />
-          <span>→</span>
-          <input
-            type="date"
-            name="au"
-            defaultValue={searchParams.au ?? ""}
-            className="rounded-lg border border-slate-300 px-2 py-1.5"
-          />
-          <button className="rounded-lg bg-ardoise px-3 py-1.5 text-white">
-            Appliquer
-          </button>
+          <label className="text-sm text-slate-600 lg:col-span-2">
+            Du
+            <input
+              type="date"
+              name="du"
+              defaultValue={searchParams.du ?? ""}
+              className={`${field} mt-1`}
+            />
+          </label>
+          <label className="text-sm text-slate-600 lg:col-span-2">
+            Au
+            <input
+              type="date"
+              name="au"
+              defaultValue={searchParams.au ?? ""}
+              className={`${field} mt-1`}
+            />
+          </label>
+          <label className="text-sm text-slate-600 sm:col-span-2 lg:col-span-4">
+            Recherche
+            <input
+              name="q"
+              defaultValue={q ?? ""}
+              placeholder="Nom, email, tél., n° de commande…"
+              className={`${field} mt-1`}
+            />
+          </label>
+          <label className="text-sm text-slate-600 lg:col-span-2">
+            Station
+            <select
+              name="residence"
+              defaultValue={residence ?? ""}
+              className={`${field} mt-1`}
+            >
+              <option value="">Toutes</option>
+              <option value="arc_1800">Arc 1800</option>
+              <option value="arc_2000">Arc 2000</option>
+            </select>
+          </label>
+          <label className="text-sm text-slate-600 lg:col-span-2">
+            Type
+            <select
+              name="type"
+              defaultValue={type ?? ""}
+              className={`${field} mt-1`}
+            >
+              <option value="">Ski + linge</option>
+              <option value="ski">Ski uniquement</option>
+              <option value="linge">Linge et services</option>
+            </select>
+          </label>
+          <div className="flex gap-2 sm:col-span-2 lg:col-span-12 lg:justify-end">
+            <Link
+              href={`/admin?sur=${mode}`}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Réinitialiser
+            </Link>
+            <button className="flex-1 rounded-lg bg-ardoise px-6 py-2 text-sm font-semibold text-white hover:opacity-90 sm:flex-none">
+              Appliquer
+            </button>
+          </div>
         </form>
-
-        <p className="mt-4 text-sm capitalize text-slate-600 print:hidden">
-          {modeInfo.label} · {range.label}
-        </p>
-        <div className="mt-2 grid gap-3 sm:grid-cols-3 print:hidden">
-          <div className="rounded-xl bg-slate-50 p-4">
-            <p className="text-sm text-slate-600">
-              Chiffre d&apos;affaires TTC
-              {type === "ski"
-                ? " · Ski"
-                : type === "linge"
-                  ? " · Linge et services"
-                  : ""}
-            </p>
-            <p className="text-2xl font-semibold text-ardoise">
-              {formatEuros(ca)}
-            </p>
-          </div>
-          <div className="rounded-xl bg-slate-50 p-4">
-            <p className="text-sm text-slate-600">Commandes payées</p>
-            <p className="text-2xl font-semibold text-ardoise">{count}</p>
-          </div>
-          <div className="rounded-xl bg-slate-50 p-4">
-            <p className="text-sm text-slate-600">Panier moyen</p>
-            <p className="text-2xl font-semibold text-ardoise">
-              {formatEuros(panierMoyen)}
-            </p>
-          </div>
-        </div>
-        {!type && (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 print:hidden">
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-              <p className="text-sm text-emerald-900">
-                Location de ski (Skiset)
-              </p>
-              <p className="text-2xl font-semibold text-ardoise">
-                {formatEuros(caSki)}
-              </p>
-              <p className="text-xs text-slate-600">
-                {skiOrders} commande{skiOrders > 1 ? "s" : ""} avec du ski
-              </p>
-            </div>
-            <div className="rounded-xl border border-sky-200 bg-sky-50 p-4">
-              <p className="text-sm text-sky-900">
-                Linge, services et livraison
-              </p>
-              <p className="text-2xl font-semibold text-ardoise">
-                {formatEuros(caLinge)}
-              </p>
-              <p className="text-xs text-slate-600">
-                {lingeOrders} commande{lingeOrders > 1 ? "s" : ""} avec du linge
-                / services
-              </p>
-            </div>
-          </div>
-        )}
-        {byStation.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 print:hidden text-sm text-slate-700">
-            {byStation.map((s) => (
-              <li key={s.residence}>
-                {residenceLabel(s.residence)} :{" "}
-                <strong>
-                  {formatEuros(stationCa.get(s.residence ?? "") ?? 0)}
-                </strong>{" "}
-                ({s._count._all} cmd)
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="mt-2 text-xs text-slate-500 print:hidden">
-          {mode === "commande"
-            ? "Chiffres basés sur la date de commande."
-            : "Chiffres basés sur les dates de séjour sélectionnées."}{" "}
-          Une commande avec du ski et du linge compte dans les deux : le CA est
-          réparti ligne par ligne.
-        </p>
       </div>
 
-      <form className="mt-6 grid gap-3 rounded-[18px] border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6 print:hidden">
-        <input type="hidden" name="sur" value={mode} />
-        {periode !== "perso" && (
-          <input type="hidden" name="periode" value={periode} />
-        )}
-        {searchParams.du && (
-          <input type="hidden" name="du" value={searchParams.du} />
-        )}
-        {searchParams.au && (
-          <input type="hidden" name="au" value={searchParams.au} />
-        )}
-        <input
-          name="q"
-          defaultValue={q ?? ""}
-          placeholder="Nom, email, tél., n° commande…"
-          className="rounded-lg border border-slate-300 px-3 py-2 lg:col-span-2"
+      {/* Chiffres clés */}
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat
+          label={mode === "arrivee" ? "Arrivées" : mode === "depart" ? "Départs" : "Commandes"}
+          value={String(count)}
         />
-        <select
-          name="residence"
-          defaultValue={residence ?? ""}
-          className="rounded-lg border border-slate-300 px-3 py-2"
-        >
-          <option value="">Toutes stations</option>
-          <option value="arc_1800">Arc 1800</option>
-          <option value="arc_2000">Arc 2000</option>
-        </select>
-        <select
-          name="type"
-          defaultValue={type ?? ""}
-          className="rounded-lg border border-slate-300 px-3 py-2"
-        >
-          <option value="">Ski + linge</option>
-          <option value="ski">Ski uniquement</option>
-          <option value="linge">Linge et services</option>
-        </select>
-        <input
-          name="date"
-          type="date"
-          title="Séjour en cours à cette date"
-          defaultValue={date ?? ""}
-          className="rounded-lg border border-slate-300 px-3 py-2"
+        <Stat
+          label={`CA TTC${type === "ski" ? " · ski" : type === "linge" ? " · linge" : ""}`}
+          value={formatEuros(ca)}
         />
-        <div className="flex gap-2">
-          <button className="flex-1 rounded-lg bg-ardoise px-4 py-2 text-white">
-            Filtrer
-          </button>
-          <Link
-            href="/admin"
-            title="Réinitialiser"
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          >
-            ✕
-          </Link>
-        </div>
-      </form>
-
-      {/* Version imprimable : une fiche par commande, avec le détail des articles */}
-      <div className="hidden print:block">
-        {bookings.length === 0 && <p>Aucune commande pour ces critères.</p>}
-        {bookings.map((b) => (
-          <div
-            key={b.id}
-            className="break-inside-avoid border-b border-slate-400 py-3 text-sm"
-          >
-            <div className="flex items-baseline justify-between gap-4">
-              <p className="text-base font-bold">
-                N° {b.orderNumber} — {b.clientNom}
-                {b.clientTelephone ? ` — ${b.clientTelephone}` : ""}
-              </p>
-              <p className="whitespace-nowrap font-bold">
-                {formatEuros(b.montantTotalCents)}
-              </p>
-            </div>
-            <p className="mt-0.5">
-              <strong>Arrivée</strong>{" "}
-              {format(b.dateArrivee, "EEE dd/MM/yyyy", { locale: fr })}
-              {b.creneauLivraison ? ` (${b.creneauLivraison})` : ""} ·{" "}
-              <strong>Départ</strong>{" "}
-              {format(b.dateDepart, "EEE dd/MM/yyyy", { locale: fr })} ·{" "}
-              {residenceLabel(b.residence)}
-              {b.propertyReference ? ` · ${b.propertyReference}` : ""}
-            </p>
-            <ul className="mt-1 list-disc pl-6">
-              {b.items.map((i) => (
-                <li key={i.id}>
-                  <strong>{i.quantity} ×</strong>{" "}
-                  {withRentalDays(i.product.name, i.rentalDays)}
-                </li>
-              ))}
-            </ul>
-            {b.notes && (
-              <p className="mt-1 italic">Notes : {b.notes}</p>
-            )}
-          </div>
-        ))}
+        <Stat
+          label="Avec du ski"
+          value={String(skiOrders)}
+          tone="emerald"
+          sub={type ? undefined : formatEuros(caSki)}
+        />
+        <Stat
+          label="Linge / services"
+          value={String(lingeOrders)}
+          tone="sky"
+          sub={type ? undefined : formatEuros(caLinge)}
+        />
       </div>
 
-      <div className="mt-6 overflow-x-auto rounded-[18px] border border-slate-200 bg-white print:hidden">
-        <table className="w-full min-w-[860px] text-left text-sm print:min-w-0 print:text-xs">
-          <thead className="bg-slate-50 text-slate-600">
-            <tr>
-              <th className="px-4 py-3">N°</th>
-              <th className="px-4 py-3">Arrivée</th>
-              <th className="px-4 py-3">Départ</th>
-              <th className="px-4 py-3">Client</th>
-              <th className="px-4 py-3">Station / logement</th>
-              <th className="px-4 py-3">Articles</th>
-              <th className="px-4 py-3 text-right">Total</th>
-              <th className="px-4 py-3 print:hidden" />
-            </tr>
-          </thead>
-          <tbody>
-            {bookings.map((b) => (
-              <tr key={b.id} className="border-t border-slate-100 align-top">
-                <td className="whitespace-nowrap px-4 py-3 font-semibold">
-                  {b.orderNumber}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 font-semibold">
-                  {format(b.dateArrivee, "EEE dd/MM/yy", { locale: fr })}
-                  {b.creneauLivraison && (
-                    <p className="font-normal text-slate-600">
-                      {b.creneauLivraison}
-                    </p>
-                  )}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 font-semibold">
-                  {format(b.dateDepart, "EEE dd/MM/yy", { locale: fr })}
-                </td>
-                <td className="px-4 py-3">
-                  <p className="font-semibold text-ardoise">{b.clientNom}</p>
-                  <p className="text-slate-600">{b.clientEmail}</p>
-                  {b.clientTelephone && (
-                    <p className="text-slate-600">{b.clientTelephone}</p>
-                  )}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3">
-                  {residenceLabel(b.residence)}
-                  {b.propertyReference && (
-                    <p className="text-slate-600">{b.propertyReference}</p>
-                  )}
-                  <p className="text-xs text-slate-400 print:hidden">
-                    Commandé le {format(b.createdAt, "dd/MM/yy", { locale: fr })}
-                  </p>
-                </td>
-                <td className="px-4 py-3 text-slate-700">
-                  <span className="mb-1 flex gap-1">
-                    {b.items.some((i) => i.product.category === "ski") && (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
-                        Ski
-                      </span>
-                    )}
-                    {b.items.some((i) => i.product.category !== "ski") && (
-                      <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">
-                        Linge
-                      </span>
-                    )}
+      {/* Résultats */}
+      {bookings.length === 0 ? (
+        <div className="mt-5 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-600">
+          Aucune commande pour ces critères.
+        </div>
+      ) : (
+        <div className="mt-5 space-y-6">
+          {groups.map((g) => (
+            <div key={g.key}>
+              {(
+                <h2 className="mb-2 flex items-center gap-3 text-sm font-semibold text-ardoise">
+                  <span>{g.label}</span>
+                  <span className="rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-700">
+                    {g.items.length}
                   </span>
-                  {b.items
-                    .map(
-                      (i) =>
-                        `${withRentalDays(i.product.name, i.rentalDays)} ×${i.quantity}`,
-                    )
-                    .join(", ")}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 text-right font-semibold">
-                  {formatEuros(b.montantTotalCents)}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 print:hidden">
-                  <Link
-                    href={`/admin/commandes/${b.id}`}
-                    className="font-semibold text-sapin hover:underline"
+                  <span className="h-px flex-1 bg-slate-200" />
+                </h2>
+              )}
+
+              {/* Mobile : cartes */}
+              <div className="space-y-3 md:hidden">
+                {g.items.map((b) => (
+                  <article
+                    key={b.id}
+                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
                   >
-                    Détail →
-                  </Link>
-                </td>
-              </tr>
-            ))}
-            {bookings.length === 0 && (
-              <tr>
-                <td
-                  colSpan={8}
-                  className="px-4 py-8 text-center text-slate-600"
-                >
-                  Aucune commande pour ces critères.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-500">
+                          Commande n° {b.orderNumber}
+                        </p>
+                        <p className="truncate text-base font-semibold text-ardoise">
+                          {b.clientNom}
+                        </p>
+                        {b.clientTelephone && (
+                          <a
+                            href={`tel:${b.clientTelephone}`}
+                            className="text-sm text-sapin"
+                          >
+                            {b.clientTelephone}
+                          </a>
+                        )}
+                      </div>
+                      <p className="shrink-0 font-semibold text-ardoise">
+                        {formatEuros(b.montantTotalCents)}
+                      </p>
+                    </div>
+                    <dl className="mt-3 grid grid-cols-2 gap-2 rounded-xl bg-slate-50 p-3 text-sm">
+                      <div>
+                        <dt className="text-xs text-slate-500">Arrivée</dt>
+                        <dd className="font-semibold">
+                          {format(b.dateArrivee, "EEE d MMM", { locale: fr })}
+                          {b.creneauLivraison ? ` · ${b.creneauLivraison}` : ""}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-slate-500">Départ</dt>
+                        <dd className="font-semibold">
+                          {format(b.dateDepart, "EEE d MMM", { locale: fr })}
+                        </dd>
+                      </div>
+                      <div className="col-span-2">
+                        <dt className="text-xs text-slate-500">Lieu</dt>
+                        <dd>
+                          {residenceLabel(b.residence)}
+                          {b.propertyReference ? ` · ${b.propertyReference}` : ""}
+                        </dd>
+                      </div>
+                    </dl>
+                    <ItemList b={b} className="mt-3" />
+                    <Link
+                      href={`/admin/commandes/${b.id}`}
+                      className="mt-3 block rounded-lg border border-slate-300 py-2 text-center text-sm font-semibold text-sapin"
+                    >
+                      Voir le détail
+                    </Link>
+                  </article>
+                ))}
+              </div>
+
+              {/* Ordinateur / tablette : tableau */}
+              <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
+                <table className="w-full table-fixed text-left text-sm">
+                  <colgroup>
+                    <col className="w-[7%]" />
+                    <col className="w-[14%]" />
+                    <col className="w-[11%]" />
+                    <col className="w-[21%]" />
+                    <col className="w-[34%]" />
+                    <col className="w-[13%]" />
+                  </colgroup>
+                  <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <tr>
+                      <th className="px-4 py-3">N°</th>
+                      <th className="px-4 py-3">Arrivée</th>
+                      <th className="px-4 py-3">Départ</th>
+                      <th className="px-4 py-3">Client</th>
+                      <th className="px-4 py-3">Commande</th>
+                      <th className="px-4 py-3 text-right">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {g.items.map((b) => (
+                      <tr
+                        key={b.id}
+                        className="border-t border-slate-100 align-top hover:bg-slate-50/60"
+                      >
+                        <td className="px-4 py-3 font-semibold">
+                          {b.orderNumber}
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold">
+                            {format(b.dateArrivee, "EEE d MMM", { locale: fr })}
+                          </p>
+                          {b.creneauLivraison && (
+                            <p className="text-slate-600">{b.creneauLivraison}</p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-semibold">
+                          {format(b.dateDepart, "EEE d MMM", { locale: fr })}
+                        </td>
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-ardoise">
+                            {b.clientNom}
+                          </p>
+                          {b.clientTelephone && (
+                            <p className="text-slate-600">{b.clientTelephone}</p>
+                          )}
+                          <p className="mt-1 text-xs text-slate-500">
+                            {residenceLabel(b.residence)}
+                            {b.propertyReference
+                              ? ` · ${b.propertyReference}`
+                              : ""}
+                          </p>
+                        </td>
+                        <td className="px-4 py-3">
+                          <ItemList b={b} />
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <p className="font-semibold">
+                            {formatEuros(b.montantTotalCents)}
+                          </p>
+                          <Link
+                            href={`/admin/commandes/${b.id}`}
+                            className="mt-1 inline-block text-xs font-semibold text-sapin hover:underline"
+                          >
+                            Détail →
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {pages > 1 && (
-        <div className="mt-4 flex items-center justify-center gap-4 text-sm print:hidden">
+        <div className="mt-6 flex items-center justify-center gap-4 text-sm">
           {page > 1 && (
-            <Link href={pageHref(page - 1)} className="text-sapin">
+            <Link href={pageHref(page - 1)} className="font-semibold text-sapin">
               ← Précédent
             </Link>
           )}
@@ -488,12 +420,69 @@ export default async function AdminOrdersPage({
             Page {page} / {pages}
           </span>
           {page < pages && (
-            <Link href={pageHref(page + 1)} className="text-sapin">
+            <Link href={pageHref(page + 1)} className="font-semibold text-sapin">
               Suivant →
             </Link>
           )}
         </div>
       )}
     </section>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  sub,
+  tone,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+  tone?: "emerald" | "sky";
+}) {
+  const bg =
+    tone === "emerald"
+      ? "border-emerald-200 bg-emerald-50"
+      : tone === "sky"
+        ? "border-sky-200 bg-sky-50"
+        : "border-slate-200 bg-white";
+  return (
+    <div className={`rounded-2xl border p-4 shadow-sm ${bg}`}>
+      <p className="text-xs text-slate-600">{label}</p>
+      <p className="mt-1 text-xl font-semibold text-ardoise sm:text-2xl">
+        {value}
+      </p>
+      {sub && <p className="text-xs text-slate-500">{sub}</p>}
+    </div>
+  );
+}
+
+type ItemBooking = {
+  items: {
+    id: string;
+    quantity: number;
+    rentalDays?: number | null;
+    product: { name: string; category: string };
+  }[];
+};
+
+function ItemList({ b, className = "" }: { b: ItemBooking; className?: string }) {
+  return (
+    <ul className={`space-y-1 text-sm text-slate-800 ${className}`}>
+      {b.items.map((i) => (
+        <li key={i.id} className="flex items-start gap-2">
+          <span
+            className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
+              i.product.category === "ski" ? "bg-emerald-500" : "bg-sky-500"
+            }`}
+          />
+          <span>
+            <strong className="tabular-nums">{i.quantity} ×</strong>{" "}
+            {withRentalDays(i.product.name, i.rentalDays)}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

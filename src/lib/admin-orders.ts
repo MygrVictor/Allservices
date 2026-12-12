@@ -272,3 +272,38 @@ export function buildOrderQuery(sp: OrderFilterParams) {
 
   return { q, residence, audience, type, date, mode, periode, range, where, orderBy };
 }
+
+/** Paramètres d'URL à conserver (sans la pagination) pour les liens d'export / impression. */
+export function filterQueryString(sp: OrderFilterParams, extra?: Record<string, string>) {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(sp)) {
+    if (v && k !== "page") params.set(k, v);
+  }
+  for (const [k, v] of Object.entries(extra ?? {})) params.set(k, v);
+  return params.toString();
+}
+
+type Dated = { createdAt: Date; dateArrivee: Date; dateDepart: Date };
+
+/** Regroupe par jour (arrivée, départ ou commande selon le mode) pour les listes terrain. */
+export function groupByDay<T extends Dated>(bookings: T[], mode: Mode) {
+  const pick = (b: T) =>
+    mode === "depart"
+      ? b.dateDepart
+      : mode === "commande"
+        ? b.createdAt
+        : b.dateArrivee;
+  const groups: { key: string; label: string; items: T[] }[] = [];
+  for (const b of bookings) {
+    const d = pick(b);
+    const key = format(d, "yyyy-MM-dd");
+    let g = groups[groups.length - 1];
+    if (!g || g.key !== key) {
+      const raw = format(d, "EEEE d MMMM yyyy", { locale: fr });
+      g = { key, label: raw.charAt(0).toUpperCase() + raw.slice(1), items: [] };
+      groups.push(g);
+    }
+    g.items.push(b);
+  }
+  return groups;
+}

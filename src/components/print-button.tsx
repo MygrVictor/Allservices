@@ -1,13 +1,27 @@
 "use client";
 
-export function PrintButton() {
+import { useEffect } from "react";
+
+export function PrintButton({
+  label = "Imprimer",
+  auto = false,
+}: {
+  label?: string;
+  auto?: boolean;
+}) {
+  useEffect(() => {
+    if (auto) {
+      const t = setTimeout(() => window.print(), 400);
+      return () => clearTimeout(t);
+    }
+  }, [auto]);
   return (
     <button
       type="button"
       onClick={() => window.print()}
-      className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-ardoise hover:bg-slate-50"
+      className="rounded-lg bg-sapin px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-primary-dark"
     >
-      🖨 Imprimer
+      {label}
     </button>
   );
 }
