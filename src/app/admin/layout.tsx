@@ -35,7 +35,7 @@ export default function AdminLayout({
     <PageContainer>
       <AdminPwaRegister />
       <div className="py-8">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] bg-ardoise px-5 py-4 text-white">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[22px] bg-ardoise px-5 py-4 text-white print:hidden">
           <p className="font-semibold">Back-office All Services Montagne</p>
           <nav className="flex flex-wrap gap-2">
             {NAV.map((item) => (
