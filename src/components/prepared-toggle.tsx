@@ -46,7 +46,7 @@ export function PreparedToggle({
       >
         {done ? "✓" : ""}
       </span>
-      {done ? "Préparée" : "À préparer"}
+      {done ? "Fait" : "À faire"}
     </button>
   );
 }

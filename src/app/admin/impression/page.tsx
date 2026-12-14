@@ -45,7 +45,7 @@ export default async function PrintOrdersPage({ searchParams }: Props) {
     range.label,
     residence ? residenceLabel(residence) : "Toutes stations",
     type === "ski" ? "Ski uniquement" : type === "linge" ? "Linge et services" : null,
-    etat === "afaire" ? "À préparer" : etat === "fait" ? "Préparées" : null,
+    etat === "afaire" ? "À faire" : etat === "fait" ? "Fait" : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -215,7 +215,7 @@ export default async function PrintOrdersPage({ searchParams }: Props) {
                       <p className="flex items-center gap-2 font-semibold">
                         {b.clientTelephone ?? ""}
                         <span className="flex items-center gap-1 text-xs font-bold uppercase">
-                          <Box checked={done.has(b.id)} /> Préparée
+                          <Box checked={done.has(b.id)} /> Fait
                         </span>
                       </p>
                     </div>

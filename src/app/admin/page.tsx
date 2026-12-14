@@ -112,7 +112,7 @@ export default async function AdminOrdersPage({
             {bookings.length > 0 && (
               <span className="normal-case">
                 {" "}
-                · <strong>{nbDone}</strong> préparée{nbDone > 1 ? "s" : ""} sur{" "}
+                · <strong>{nbDone}</strong> fait{nbDone > 1 ? "s" : ""} sur{" "}
                 {bookings.length}
               </span>
             )}
@@ -237,8 +237,8 @@ export default async function AdminOrdersPage({
               className={`${field} mt-1`}
             >
               <option value="">Toutes</option>
-              <option value="afaire">À préparer</option>
-              <option value="fait">Préparées</option>
+              <option value="afaire">À faire</option>
+              <option value="fait">Fait</option>
             </select>
           </label>
           <div className="flex gap-2 sm:col-span-2 lg:col-span-12 lg:justify-end">
