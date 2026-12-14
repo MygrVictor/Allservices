@@ -4,6 +4,8 @@ import { fr } from "date-fns/locale";
 import { formatEuros, withRentalDays } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { residenceLabel } from "@/lib/admin";
+import { preparedIds, withEtat } from "@/lib/prepared";
+import { PreparedToggle } from "@/components/prepared-toggle";
 import {
   MODES,
   PERIODES,
@@ -23,8 +25,13 @@ const field =
 export default async function AdminOrdersPage({
   searchParams,
 }: AdminPageProps) {
-  const { q, residence, audience, type, mode, periode, range, where, orderBy } =
-    buildOrderQuery(searchParams);
+  const built = buildOrderQuery(searchParams);
+  const { q, residence, audience, type, mode, periode, range, orderBy } = built;
+  const etat =
+    searchParams.etat === "afaire" || searchParams.etat === "fait"
+      ? searchParams.etat
+      : undefined;
+  const where = await withEtat(built.where, etat);
   const page = Math.max(1, Number(searchParams.page) || 1);
   const terrain = mode !== "commande";
   // Vue terrain (arrivées/départs) : tout sur une page.
@@ -79,6 +86,7 @@ export default async function AdminOrdersPage({
     ...(residence ? { residence } : {}),
     ...(audience ? { audience } : {}),
     ...(type ? { type } : {}),
+    ...(etat ? { etat } : {}),
   };
   const href = (extra: Record<string, string>) =>
     `/admin?${new URLSearchParams({ ...base, sur: mode, ...extra }).toString()}`;
@@ -90,6 +98,8 @@ export default async function AdminOrdersPage({
     `/admin?${filterQueryString(searchParams, { page: String(p) })}`;
 
   const groups = groupByDay(bookings, mode);
+  const done = await preparedIds(bookings.map((b) => b.id));
+  const nbDone = bookings.filter((b) => done.has(b.id)).length;
 
   return (
     <section className="pb-10">
@@ -99,6 +109,13 @@ export default async function AdminOrdersPage({
           <h1 className="text-2xl text-ardoise sm:text-3xl">Commandes</h1>
           <p className="mt-1 text-sm capitalize text-slate-600">
             {MODES.find((m) => m.key === mode)?.label} · {range.label}
+            {bookings.length > 0 && (
+              <span className="normal-case">
+                {" "}
+                · <strong>{nbDone}</strong> préparée{nbDone > 1 ? "s" : ""} sur{" "}
+                {bookings.length}
+              </span>
+            )}
           </p>
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
@@ -212,6 +229,18 @@ export default async function AdminOrdersPage({
               <option value="linge">Linge et services</option>
             </select>
           </label>
+          <label className="text-sm text-slate-600 lg:col-span-2">
+            État
+            <select
+              name="etat"
+              defaultValue={etat ?? ""}
+              className={`${field} mt-1`}
+            >
+              <option value="">Toutes</option>
+              <option value="afaire">À préparer</option>
+              <option value="fait">Préparées</option>
+            </select>
+          </label>
           <div className="flex gap-2 sm:col-span-2 lg:col-span-12 lg:justify-end">
             <Link
               href={`/admin?sur=${mode}`}
@@ -320,12 +349,25 @@ export default async function AdminOrdersPage({
                       </div>
                     </dl>
                     <ItemList b={b} className="mt-3" />
-                    <Link
-                      href={`/admin/commandes/${b.id}`}
-                      className="mt-3 block rounded-lg border border-slate-300 py-2 text-center text-sm font-semibold text-sapin"
-                    >
-                      Voir le détail
-                    </Link>
+                    <PreparedToggle
+                      id={b.id}
+                      done={done.has(b.id)}
+                      className="mt-3 w-full"
+                    />
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <Link
+                        href={`/admin/commandes/${b.id}`}
+                        className="rounded-lg border border-slate-300 py-2.5 text-center text-sm font-semibold text-sapin"
+                      >
+                        Détail
+                      </Link>
+                      <Link
+                        href={`/admin/impression?id=${b.id}&vue=fiches`}
+                        className="rounded-lg border border-slate-300 py-2.5 text-center text-sm font-semibold text-sapin"
+                      >
+                        Imprimer
+                      </Link>
+                    </div>
                   </article>
                 ))}
               </div>
@@ -334,12 +376,13 @@ export default async function AdminOrdersPage({
               <div className="hidden overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
                 <table className="w-full table-fixed text-left text-sm">
                   <colgroup>
-                    <col className="w-[7%]" />
-                    <col className="w-[14%]" />
+                    <col className="w-[6%]" />
+                    <col className="w-[12%]" />
+                    <col className="w-[10%]" />
+                    <col className="w-[19%]" />
+                    <col className="w-[28%]" />
                     <col className="w-[11%]" />
-                    <col className="w-[21%]" />
-                    <col className="w-[34%]" />
-                    <col className="w-[13%]" />
+                    <col className="w-[14%]" />
                   </colgroup>
                   <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                     <tr>
@@ -349,6 +392,7 @@ export default async function AdminOrdersPage({
                       <th className="px-4 py-3">Client</th>
                       <th className="px-4 py-3">Commande</th>
                       <th className="px-4 py-3 text-right">Total</th>
+                      <th className="px-4 py-3 text-center">État</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -398,6 +442,15 @@ export default async function AdminOrdersPage({
                           >
                             Détail →
                           </Link>
+                          <Link
+                            href={`/admin/impression?id=${b.id}&vue=fiches`}
+                            className="ml-3 inline-block text-xs font-semibold text-sapin hover:underline"
+                          >
+                            Imprimer
+                          </Link>
+                        </td>
+                        <td className="px-2 py-3 text-center">
+                          <PreparedToggle id={b.id} done={done.has(b.id)} />
                         </td>
                       </tr>
                     ))}

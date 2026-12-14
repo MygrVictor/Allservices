@@ -198,3 +198,12 @@ export async function saveHours(formData: FormData) {
   revalidatePath("/", "layout");
   redirect("/admin/horaires?ok=1");
 }
+
+/** Coche / décoche « préparée » sur une commande (back-office). */
+export async function togglePrepared(bookingId: string, done: boolean) {
+  await assertAdmin();
+  const { setPrepared } = await import("@/lib/prepared");
+  await setPrepared(bookingId, done);
+  revalidatePath("/admin");
+  revalidatePath("/admin/impression");
+}

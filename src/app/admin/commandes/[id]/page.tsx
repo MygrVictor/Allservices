@@ -6,6 +6,8 @@ import { formatEuros, withRentalDays } from "@/lib/catalog";
 import { prisma } from "@/lib/prisma";
 import { residenceLabel } from "@/lib/admin";
 import { orderPdfKinds } from "@/lib/orders";
+import { preparedIds } from "@/lib/prepared";
+import { PreparedToggle } from "@/components/prepared-toggle";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +21,7 @@ export default async function AdminOrderPage({
     include: { items: { include: { product: true } } },
   });
   if (!b) notFound();
+  const isDone = (await preparedIds([b.id])).has(b.id);
 
   const d = (date: Date | null) =>
     date ? format(date, "dd/MM/yyyy HH:mm", { locale: fr }) : "—";
@@ -69,15 +72,30 @@ export default async function AdminOrderPage({
         <div>
           <h1 className="text-3xl text-ardoise">Commande de {b.clientNom}</h1>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <PreparedToggle id={b.id} done={isDone} />
+          <Link
+            href={`/admin/impression?id=${b.id}&vue=fiches`}
+            className="rounded-full bg-sapin px-5 py-2.5 text-sm font-semibold text-white hover:bg-sapin/90"
+          >
+            Imprimer la fiche
+          </Link>
           {orderPdfKinds(b).map((kind) => (
-            <a
-              key={kind}
-              href={`/api/admin/bon-de-commande/${b.id}?type=${kind}`}
-              className="rounded-full bg-sapin px-5 py-2.5 text-sm font-semibold text-white hover:bg-sapin/90"
-            >
-              {kind === "ski" ? "Bon ski Skiset (PDF)" : "Bon de commande (PDF)"}
-            </a>
+            <span key={kind} className="inline-flex overflow-hidden rounded-full border border-sapin text-sm font-semibold">
+              <a
+                href={`/api/admin/bon-de-commande/${b.id}?type=${kind}`}
+                className="px-4 py-2.5 text-sapin hover:bg-slate-50"
+              >
+                {kind === "ski" ? "Bon ski (PDF)" : "Bon de commande (PDF)"}
+              </a>
+              <a
+                href={`/api/admin/bon-de-commande/${b.id}?type=${kind}&dl=1`}
+                className="border-l border-sapin px-3 py-2.5 text-sapin hover:bg-slate-50"
+                title="Télécharger le PDF"
+              >
+                ⬇
+              </a>
+            </span>
           ))}
         </div>
       </div>

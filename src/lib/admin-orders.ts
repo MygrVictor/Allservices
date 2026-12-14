@@ -34,6 +34,10 @@ export type OrderFilterParams = {
   du?: string;
   au?: string;
   sur?: string;
+  /** « afaire » ou « fait » : état de préparation. */
+  etat?: string;
+  /** Une seule commande (impression de sa fiche). */
+  id?: string;
 };
 
 /** Sur quelle date porte la période : commande, arrivée, départ, séjour en cours. */

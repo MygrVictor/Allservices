@@ -11,6 +11,7 @@ import {
   groupByDay,
   type OrderFilterParams,
 } from "@/lib/admin-orders";
+import { preparedIds, withEtat } from "@/lib/prepared";
 import { PrintButton } from "@/components/print-button";
 
 export const dynamic = "force-dynamic";
@@ -18,9 +19,16 @@ export const dynamic = "force-dynamic";
 type Props = { searchParams: OrderFilterParams & { vue?: string } };
 
 export default async function PrintOrdersPage({ searchParams }: Props) {
-  const { residence, type, mode, range, where, orderBy } =
-    buildOrderQuery(searchParams);
+  const built = buildOrderQuery(searchParams);
+  const { residence, type, mode, range, orderBy } = built;
   const fiches = searchParams.vue === "fiches";
+  const etat =
+    searchParams.etat === "afaire" || searchParams.etat === "fait"
+      ? searchParams.etat
+      : undefined;
+  // Impression d'une seule commande : on ignore période et filtres.
+  const single = searchParams.id;
+  const where = single ? { id: single } : await withEtat(built.where, etat);
 
   const bookings = await prisma.booking.findMany({
     where,
@@ -29,11 +37,15 @@ export default async function PrintOrdersPage({ searchParams }: Props) {
     take: 1000,
   });
   const groups = groupByDay(bookings, mode);
+  const done = await preparedIds(bookings.map((b) => b.id));
   const modeLabel = MODES.find((m) => m.key === mode)?.label ?? "Commandes";
-  const subtitle = [
+  const subtitle = single
+    ? "Fiche de commande"
+    : [
     range.label,
     residence ? residenceLabel(residence) : "Toutes stations",
     type === "ski" ? "Ski uniquement" : type === "linge" ? "Linge et services" : null,
+    etat === "afaire" ? "À préparer" : etat === "fait" ? "Préparées" : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -85,7 +97,9 @@ export default async function PrintOrdersPage({ searchParams }: Props) {
             <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">
               All Services Montagne
             </p>
-            <h1 className="text-2xl font-bold text-slate-900">{modeLabel}</h1>
+            <h1 className="text-2xl font-bold text-slate-900">
+              {single ? "Commande" : modeLabel}
+            </h1>
             <p className="text-sm capitalize text-slate-700">{subtitle}</p>
           </div>
           <div className="text-right text-xs text-slate-600">
@@ -139,7 +153,7 @@ export default async function PrintOrdersPage({ searchParams }: Props) {
                       className="break-inside-avoid border-b border-slate-300 align-top"
                     >
                       <td className="py-2">
-                        <span className="inline-block h-4 w-4 border-2 border-slate-700" />
+                        <Box checked={done.has(b.id)} />
                       </td>
                       <td className="py-2 font-bold">{b.orderNumber}</td>
                       <td className="py-2 pr-2">
@@ -198,8 +212,11 @@ export default async function PrintOrdersPage({ searchParams }: Props) {
                       <p className="text-base font-bold">
                         N° {b.orderNumber} · {b.clientNom}
                       </p>
-                      <p className="font-semibold">
+                      <p className="flex items-center gap-2 font-semibold">
                         {b.clientTelephone ?? ""}
+                        <span className="flex items-center gap-1 text-xs font-bold uppercase">
+                          <Box checked={done.has(b.id)} /> Préparée
+                        </span>
                       </p>
                     </div>
                     <div className="grid grid-cols-3 gap-3 px-3 py-2">
@@ -235,7 +252,7 @@ export default async function PrintOrdersPage({ searchParams }: Props) {
                         {b.items.map((i) => (
                           <tr key={i.id} className="border-b border-slate-200">
                             <td className="w-8 py-1.5 pl-3">
-                              <span className="inline-block h-4 w-4 border-2 border-slate-700" />
+                              <Box checked={done.has(b.id)} />
                             </td>
                             <td className="w-12 font-bold">{i.quantity} ×</td>
                             <td className="py-1.5">
@@ -260,5 +277,13 @@ export default async function PrintOrdersPage({ searchParams }: Props) {
           ))}
       </div>
     </div>
+  );
+}
+
+function Box({ checked }: { checked: boolean }) {
+  return (
+    <span className="inline-flex h-4 w-4 items-center justify-center border-2 border-slate-700 text-[11px] font-black leading-none">
+      {checked ? "✓" : ""}
+    </span>
   );
 }

@@ -27,7 +27,8 @@ export async function GET(
   return new NextResponse(Buffer.from(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="${orderPdfFilename(booking.orderNumber, kind)}"`,
+      // ?dl=1 : téléchargement forcé (utile sur tablette / application installée).
+      "Content-Disposition": `${request.nextUrl.searchParams.get("dl") ? "attachment" : "inline"}; filename="${orderPdfFilename(booking.orderNumber, kind)}"`,
       "Cache-Control": "private, no-store",
     },
   });

@@ -3,6 +3,7 @@ import { format } from "date-fns";
 import { prisma } from "@/lib/prisma";
 import { residenceLabel } from "@/lib/admin";
 import { withRentalDays } from "@/lib/catalog";
+import { withEtat } from "@/lib/prepared";
 import { buildOrderQuery, type OrderFilterParams } from "@/lib/admin-orders";
 
 export const runtime = "nodejs";
@@ -18,7 +19,8 @@ export async function GET(request: NextRequest) {
   const sp = Object.fromEntries(
     request.nextUrl.searchParams,
   ) as OrderFilterParams;
-  const { where, orderBy, mode } = buildOrderQuery(sp);
+  const { where: baseWhere, orderBy, mode } = buildOrderQuery(sp);
+  const where = await withEtat(baseWhere, sp.etat);
 
   const bookings = await prisma.booking.findMany({
     where,
