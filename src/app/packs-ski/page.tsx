@@ -18,12 +18,12 @@ export function generateMetadata() {
   const t = makeT(getLocale());
   return pageMetadata({
     title: t(
-      "Location de ski aux Arcs 1800 et 2000",
-      "Ski rental in Les Arcs: adult and child packs",
+      "Location de ski Arcs 1800 et 2000",
+      "Ski rental Les Arcs 1800 and 2000",
     ),
     description: t(
-      "Louez votre matériel de ski aux Arcs 1800 et 2000 avec notre partenaire Skiset : packs adulte et enfant, de 1 à 15 jours. Bon envoyé par mail après paiement.",
-      "Rent your ski equipment in Les Arcs 1800 and 2000 with our partner Skiset: adult and child packs, from 1 to 15 days. Voucher emailed after payment.",
+      "Louez vos skis aux Arcs 1800 et 2000 avec Skiset : packs adulte et enfant de 1 à 15 jours, bon envoyé par mail après paiement, retrait en magasin.",
+      "Rent your skis in Les Arcs 1800 and 2000 with Skiset: adult and child packs from 1 to 15 days, voucher emailed after payment, pick-up in store.",
     ),
     path: "/packs-ski",
   });

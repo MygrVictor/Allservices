@@ -5,9 +5,9 @@ import { getT } from "@/lib/i18n-server";
 import { pageMetadata } from "@/lib/seo";
 
 export const metadata = pageMetadata({
-  title: "Laverie et conciergerie aux Arcs",
+  title: "Laverie Arc 2000 et conciergerie Arcs",
   description:
-    "Deux agences aux Arcs : conciergerie, ménage, blanchisserie. Laverie automatique en libre-service à Arc 2000, ouverte à l'année, 7j/7, 24h/24.",
+    "Laverie en libre-service à Arc 2000, ouverte 7j/7 et 24h/24, et conciergerie aux Arcs 1800 et 2000 : ménage, blanchisserie, remise de clefs. Deux agences.",
   path: "/laverie-conciergerie",
 });
 

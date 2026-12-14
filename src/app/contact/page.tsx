@@ -12,9 +12,9 @@ const SUBJECT_PRESETS: Record<string, string> = {
 };
 
 export const metadata = pageMetadata({
-  title: "Contact aux Arcs 1800 et 2000",
+  title: "Contact et agences Arc 1800 et 2000",
   description:
-    "Contactez notre équipe locale basée aux Arcs 1800 et 2000 : conciergerie, linge, ménage, blanchisserie et location de ski.",
+    "Coordonnées, horaires et formulaire de contact de nos deux agences aux Arcs 1800 et 2000 : conciergerie, linge, ménage, blanchisserie et location de ski.",
   path: "/contact",
 });
 

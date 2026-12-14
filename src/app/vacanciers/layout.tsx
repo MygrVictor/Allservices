@@ -4,9 +4,9 @@ import { pageMetadata, productListJsonLd } from "@/lib/seo";
 import { loadSettings } from "@/lib/settings";
 
 export const metadata = pageMetadata({
-  title: "Location de linge de lit aux Arcs",
+  title: "Location de linge Arc 1800 et 2000",
   description:
-    "Réservez en ligne votre linge de lit, serviettes et équipements bébé avant d'arriver aux Arcs 1800 ou 2000. Retrait en agence ou livraison.",
+    "Louez draps, serviettes et équipement bébé pour votre séjour aux Arcs 1800 et 2000. Réservation en ligne, retrait en agence ou livraison dans le logement.",
   path: "/vacanciers",
 });
 

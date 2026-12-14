@@ -20,11 +20,11 @@ export function generateMetadata() {
   const t = makeT(getLocale());
   return pageMetadata({
     title: t(
-      "Questions fréquentes : linge, ski, agences",
-      "FAQ: linen, ski rental, offices",
+      "FAQ : linge, ski, livraison, agences",
+      "FAQ: linen, ski rental, delivery, offices",
     ),
     description: t(
-      "Retrait du matériel de ski, location de linge de lit, livraison, horaires et agences aux Arcs 1800 et 2000 : toutes les réponses.",
+      "Retrait du matériel de ski, location de linge de lit, livraison, horaires et agences aux Arcs 1800 et 2000 : les réponses à vos questions.",
       "Ski equipment pick-up, bed linen rental, delivery, opening hours and offices in Les Arcs 1800 and 2000: all the answers.",
     ),
     path: "/faq",

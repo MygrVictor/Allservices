@@ -9,14 +9,14 @@ import { pageMetadata, SITE_URL } from "@/lib/seo";
 
 export const metadata = {
   ...pageMetadata({
-    title: "Conciergerie et laverie aux Arcs",
+    title: "Conciergerie, linge et ski aux Arcs 1800 et 2000",
     description:
-      "All Services Montagne : conciergerie, remise de clefs, ménage, blanchisserie, location de linge et de ski aux Arcs 1800 et 2000. Deux agences, équipe locale.",
+      "Conciergerie, location de linge de lit, ménage, blanchisserie et location de ski aux Arcs 1800 et 2000. Réservation en ligne, deux agences et une équipe locale.",
     path: "/",
   }),
   // Page d'accueil : le titre complet porte la marque.
   title: {
-    absolute: "All Services Montagne : conciergerie et laverie aux Arcs",
+    absolute: "All Services Montagne | Conciergerie, linge et ski aux Arcs",
   },
 };
 

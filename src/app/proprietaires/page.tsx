@@ -11,9 +11,9 @@ import { pageMetadata } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 export const metadata = pageMetadata({
-  title: "Conciergerie propriétaires aux Arcs",
+  title: "Conciergerie pour propriétaires Arcs",
   description:
-    "Simplifiez vos rotations locatives aux Arcs 1800 et 2000 : remise de clefs, états des lieux, ménage et blanchisserie par une équipe locale.",
+    "Conciergerie locative aux Arcs 1800 et 2000 : remise de clefs, états des lieux, ménage et blanchisserie entre deux locations, par une équipe locale.",
   path: "/proprietaires",
 });
 
