@@ -5,14 +5,15 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: "/",
-      // Pages privées ou sans intérêt pour les moteurs de recherche.
+      // Les photos des produits sont servies par /api/images/ et utilisées
+      // dans les données structurées : Google doit pouvoir les lire.
+      allow: ["/", "/api/images/"],
+      // /admin, /commande, /paiement et /espace-pro ne sont pas bloqués ici :
+      // ils portent un « noindex », que Google ne peut lire que s'il a le
+      // droit d'explorer la page. Bloqués, ils finissaient en « Indexée malgré
+      // le blocage par le fichier robots.txt ».
       disallow: [
-        "/admin",
         "/api/",
-        "/commande",
-        "/paiement",
-        "/espace-pro",
         // Seulement les sous-pages (confirmation de paiement) : /reservation
         // elle-même redirige vers /vacanciers et Google doit voir la redirection.
         "/reservation/",
