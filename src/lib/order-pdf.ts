@@ -25,6 +25,8 @@ export type OrderPdfInput = {
   dateArrivee: Date;
   dateDepart: Date;
   creneauLivraison?: string | null;
+  /** Commentaire libre saisi par le client à la commande. */
+  notes?: string | null;
   totalCents: number;
   /** Type de bon : linge (conciergerie) ou ski (retrait chez Skiset). */
   kind?: "linge" | "ski";
@@ -287,6 +289,56 @@ export async function generateOrderPdf(
     });
   }
   y -= 10;
+
+  // Notes du client (affichées uniquement si renseignées)
+  const notes = order.notes?.trim();
+  if (notes) {
+    const noteLines = notes
+      .split(/\r?\n/)
+      .flatMap((line) => wrap(line || " ", font, 9.5, width - 20));
+    const lineH = 13;
+    const headerH = 28;
+    let i = 0;
+    while (i < noteLines.length) {
+      // Découpe sur plusieurs pages si la note est très longue
+      ensureSpace(headerH + lineH * 2 + 8);
+      const fit = Math.max(
+        1,
+        Math.min(
+          noteLines.length - i,
+          Math.floor((y - margin - headerH) / lineH),
+        ),
+      );
+      const chunk = noteLines.slice(i, i + fit);
+      const h = headerH + chunk.length * lineH;
+      page.drawRectangle({
+        x: margin,
+        y: y - h + 12,
+        width,
+        height: h,
+        color: LIGHT,
+      });
+      page.drawText(i === 0 ? "NOTES DU CLIENT" : "NOTES DU CLIENT (suite)", {
+        x: margin + 10,
+        y: y - 4,
+        size: 9,
+        font: bold,
+        color: KAKI,
+      });
+      chunk.forEach((l, k) =>
+        page.drawText(l, {
+          x: margin + 10,
+          y: y - 22 - k * lineH,
+          size: 9.5,
+          font,
+          color: INK,
+        }),
+      );
+      y -= h + 4;
+      i += fit;
+    }
+    y -= 14;
+  }
 
   // Tableau
   ensureSpace(30);

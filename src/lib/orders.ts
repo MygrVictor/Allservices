@@ -75,6 +75,7 @@ export async function buildOrderPdf(
     dateArrivee: booking.dateArrivee,
     dateDepart: booking.dateDepart,
     creneauLivraison: booking.creneauLivraison,
+    notes: booking.notes,
     totalCents,
     items: items.map((item) => ({
       code: item.product.code,
