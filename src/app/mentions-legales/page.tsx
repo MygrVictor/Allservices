@@ -47,13 +47,10 @@ export default function MentionsLegalesPage() {
 
       <LegalSection title="Hébergement">
         <p>
-          Site hébergé par <strong>Vercel Inc.</strong>, 440 N Barranca Ave
-          #4133, Covina, CA 91723, États-Unis — vercel.com.
-        </p>
-        <p>
-          Base de données hébergée par <strong>Supabase Inc.</strong> —
-          supabase.com. Les données sont stockées dans l&apos;Union européenne
-          (Irlande).
+          Site et base de données hébergés par{" "}
+          <strong>Hetzner Online GmbH</strong>, Industriestr. 25, 91710
+          Gunzenhausen, Allemagne — hetzner.com. Les données sont stockées en
+          Allemagne (Union européenne) ; leurs sauvegardes sont chiffrées.
         </p>
       </LegalSection>
 
@@ -108,8 +105,8 @@ export default function MentionsLegalesPage() {
           <strong>Destinataires :</strong> uniquement {SITE.name} et ses
           prestataires techniques : Systempay (Banque Populaire / Caisse
           d&apos;Épargne) pour le paiement — vos données bancaires ne transitent
-          jamais par notre site —, Resend pour l&apos;envoi des emails, Vercel
-          et Supabase pour l&apos;hébergement. Aucune donnée n&apos;est vendue
+          jamais par notre site —, Resend pour l&apos;envoi des emails, Hetzner
+          pour l&apos;hébergement. Aucune donnée n&apos;est vendue
           ni cédée.
         </p>
         <p>
