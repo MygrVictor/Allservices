@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.gitignore
+.env*
+.agents
+tmp
+scripts
+docs
+deploy
+*.md
+*.tsbuildinfo
+.DS_Store

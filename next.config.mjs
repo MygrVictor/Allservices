@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Image Docker (serveur Hetzner) : sortie autonome. Inactif sur Vercel.
+  output: process.env.BUILD_STANDALONE === "1" ? "standalone" : undefined,
   reactStrictMode: true,
   images: {
     // Photos placeholder libres de droits (à remplacer par les photos fournies)

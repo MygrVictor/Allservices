@@ -1,0 +1,13 @@
+# HTTPS automatique (Let's Encrypt) + proxy vers l'application.
+{$SITE_HOST} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}
+
+# AU BASCULEMENT UNIQUEMENT : décommenter pour que le domaine sans « www »
+# redirige vers « www » (comme aujourd'hui), puis recharger Caddy :
+#   docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+#
+# allservicesmontagne.com {
+# 	redir https://www.allservicesmontagne.com{uri} permanent
+# }
