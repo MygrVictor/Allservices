@@ -220,12 +220,6 @@ export default function VacanciersPage() {
 
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
-                  href="#produits"
-                  className="inline-flex rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-ardoise hover:bg-accent-dark"
-                >
-                  {t("Réserver mon séjour", "Book my stay")}
-                </Link>
-                <Link
                   href="/packs-ski"
                   className="inline-flex rounded-full border border-primary/15 bg-white px-5 py-2.5 text-sm font-semibold text-ardoise hover:border-sapin"
                 >
