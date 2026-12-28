@@ -148,6 +148,18 @@ Les deux commandes doivent afficher un numéro de version.
    Tapez `RESTAURER`. Le script vérifie le fichier avant de commencer, fait une copie de
    sécurité de l'existant, restaure « tout ou rien », puis affiche le nombre de commandes.
    **Comparez avec le back-office actuel.**
+   ⚠️ **Cas particulier de ce site (constaté le 28/12/2026)** : en production sur Supabase, les
+   colonnes des migrations `0005_order_number` et `0006_ski_rental_days` existent, mais ces deux
+   migrations ne sont **pas enregistrées** dans la table `_prisma_migrations` (4 sur 6 seulement :
+   elles ont été appliquées à la main). Au démarrage, le service `migrate` tenterait de les
+   rejouer et échouerait (« colonne déjà existante »), donc le site ne démarrerait pas. Avant
+   l'étape 6, dites à Prisma qu'elles sont déjà appliquées :
+   ```bash
+   docker compose run --rm migrate npx prisma migrate resolve --applied 0005_order_number
+   docker compose run --rm migrate npx prisma migrate resolve --applied 0006_ski_rental_days
+   ```
+   (Cette commande ne modifie que le registre des migrations, jamais vos données. Elle ne
+   concerne pas une base neuve, par exemple pour un nouveau client.)
 6. **Construire et lancer le site** (la première fois : 5 à 10 minutes) :
    ```bash
    docker compose up -d --build
