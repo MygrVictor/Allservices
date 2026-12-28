@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
 # Sauvegarde complète de la base de données (commandes, catalogue, horaires, photos).
 #
-# Usage :   ./scripts/backup-db.sh
-#   → demande l'URL de connexion Supabase (saisie masquée, jamais enregistrée).
-#   Variables facultatives : BACKUP_DATABASE_URL (évite la question), BACKUP_DIR.
+# Usage :   ./scripts/backup-db.sh        (peut se lancer depuis n'importe quel dossier)
+#
+# L'adresse de connexion est cherchée, dans l'ordre :
+#   1. variable BACKUP_DATABASE_URL ;
+#   2. DIRECT_URL du fichier .env.supabase (à la racine du projet, jamais publié sur git) ;
+#   3. sinon, demandée à l'écran (saisie masquée, jamais enregistrée).
+# Elle n'est jamais affichée.
+#
+# Variables facultatives :
+#   BACKUP_DIR        dossier des copies (défaut ~/Backups/allservices)
+#   BACKUP_COPY_DIR   second emplacement (ex. /Volumes/MonDisque/allservices) : la copie
+#                     y est aussi déposée si ce dossier est accessible.
 #
 # URL à utiliser : Supabase → Project Settings → Database → Connection string,
 # onglet « Direct connection » ou « Session pooler » (port 5432).
@@ -26,6 +35,13 @@ fi
 
 URL="${BACKUP_DATABASE_URL:-}"
 if [ -z "$URL" ]; then
+  ENV_FILE="$(cd "$(dirname "$0")/.." && pwd)/.env.supabase"
+  if [ -r "$ENV_FILE" ]; then
+    URL="$(grep -E '^DIRECT_URL=' "$ENV_FILE" | head -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true)"
+    [ -n "$URL" ] && echo "Adresse de connexion lue dans .env.supabase."
+  fi
+fi
+if [ -z "$URL" ]; then
   read -r -s -p "URL de connexion de la base (postgresql://…) : " URL
   echo
 fi
@@ -47,6 +63,17 @@ if [ "$(wc -c < "$OUT")" -lt 2000 ]; then
 fi
 echo "OK : $OUT ($(du -h "$OUT" | cut -f1))"
 echo "Tables sauvegardées : $(gzip -dc "$OUT" | grep -c '^CREATE TABLE')"
+# Contenu (sans aucune donnée personnelle) : nombre de lignes par table.
+gzip -dc "$OUT" | awk '/^COPY public\./{name=$2; n=0; b=1; next} b && /^\\\.$/{printf "  %-28s %d lignes\n", name, n; b=0; next} b{n++}'
+
+# Second emplacement (disque externe, autre dossier…), si demandé.
+if [ -n "${BACKUP_COPY_DIR:-}" ]; then
+  if [ -d "$BACKUP_COPY_DIR" ] && cp "$OUT" "$BACKUP_COPY_DIR/"; then
+    echo "Seconde copie : $BACKUP_COPY_DIR/$(basename "$OUT")"
+  else
+    echo "ATTENTION : seconde copie impossible ($BACKUP_COPY_DIR introuvable) — pensez à copier le fichier ailleurs." >&2
+  fi
+fi
 
 # Garde les 24 dernières sauvegardes.
 ls -1t "$BACKUP_DIR"/allservices-*.sql.gz 2>/dev/null | tail -n +25 | xargs -r rm -f
